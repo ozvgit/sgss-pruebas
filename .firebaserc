@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "sgss-corporativo1616"
+  },
+  "targets": {
+    "sgss-corporativo1616": {
+      "hosting": {
+        "pruebas": [
+          "sgss-corporativo1616-pruebas"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sitio GGSS</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <!--link rel="stylesheet" href="./estilos/eEstilos.css"-->
+    <link rel="stylesheet" href="./estilos/sAccesoMoviles.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script type="module" src="./scripts/sInterfaz.js"></script>
+    <script type="module" src="./scripts/mainUI.js"></script> 
+</head>
+<body >
+    <!--div class="global-help-icon-container">
+        <span class="info-icon help-trigger" data-help-content="Aquí va la ayuda general de la aplicación. Por ejemplo, cómo usar el catálogo, los filtros, etc.">?</span>
+    </div-->
+    <div class="main-title-container">
+           <h1 id="tituloPrincipal">Control de Accesos v1.0</h1>
+    </div>
+    <div class="contenedor">
+
+        <div class="main-login-wrapper">
+            <div class="logo-side">
+                <img src="./assets/logo_2025_blanco.png" alt="Logo de la empresa" class="main-logo-image" >
+            </div>
+            <div class="login-container">
+                <div class="login-header">
+                    <h2>Iniciar Sesión</h2>
+                </div>
+                <form id="loginForm" autocomplete="off">
+                    <input type="text" id="email" placeholder="Correo electrónico" required autocomplete="off" name="fake-username">
+                    <div class="password-container"> 
+                        <input type="password" id="password" placeholder="Contraseña" required autocomplete="off" name="fake-username">
+                        <span class="toggle-password" id="togglePassword">&#x1F5E8;</span> 
+                    </div>
+                    <div class="verification-controls">
+                        <input type="checkbox" id="verificationCheck" disabled>
+                        <!--label for="verificationCheck"></label-->
+                        
+                        <button type="button" id="openVerificationPopup" class="verification-button">Verificar</button>
+                    </div>
+                    <button type="submit">Entrar</button>
+                    <a href="#" id="enlaceOlvidoContrasena" 
+                    style="margin-top: 10px; 
+                            display: block; 
+                            text-align: left; 
+                            color: rgb(8, 0, 0); 
+                            text-decoration: none; 
+                            font-weight: bold;
+                            
+                            /* ✅ CAMBIOS CLAVE: Fondo más brillante y esquinas redondeadas */
+                            background-color: #e8e8e8; 
+                            border-radius: 4px; /* Suavemente redondeado */
+                            
+                            padding: 5px 10px; /* Ajustamos el padding horizontal */
+                            width: 90%;">
+                        ¿Olvidaste tu contraseña?
+                    </a>
+                    <p id="login-error" style="color: red;"></p>
+                    <p id="verification-needed" style="color: orange; display: none; margin-top: 10px;">Tu correo electrónico no ha sido verificado. Por favor, revisa tu bandeja de entrada y haz clic en el enlace de verificación.</p>
+                    <button type="button" id="resendVerification" style="display: none; margin-top: 10px;">Reenviar Correo de Verificación</button>
+                </form>
+
+                <!--div id="codeVerification" style="display: none">
+                    <p style="color: green;">Hemos enviado un código de acceso a tu correo electrónico.</p>
+                    <input type="text" id="accessCode" placeholder="Ingresa el código" required style="margin-bottom: 10px;">
+                    <button type="button" id="verifyCodeButton">Verificar Código y Acceder</button>
+                    <p id="code-error" style="color: red;"></p>
+                    <button type="button" id="resendAccessCode" >Reenviar Código de Acceso</button>
+                    <p></p>
+                    <button type="button" id="logoutButton">Cerrar Sesión</button>
+                </div-->
+            </div>
+        </div>        
+    </div>
+    <button id="settings-button" class="settings-icon-button help-trigger">
+        <img src="./imagenes/Logo_Ajustes.png" alt="Ajustes" class="settings-icon-img">
+     </button>
+
+    <div id="preferenciasInterfaz" class="preferencias-interfaz-panel" style="display: none;">
+        <h2>Preferencias de Interfaz</h2>
+
+        <!--div>
+            <input type="checkbox" id="temaOscuroCheckbox">
+            <label for="temaOscuroCheckbox">Activar Tema Oscuro</label>
+        </div-->
+        <div>
+            <label for="tamanoFuenteSelect">Tamaño de Fuente:</label>
+            <select id="tamanoFuenteSelect">
+                <option value="small">Pequeño</option>
+                <option value="medium">Mediano</option>
+                <option value="large">Grande</option>
+            </select>
+        </div>
+
+        <h3>Seleccionar Fondo de Pantalla:</h3>
+        <div id="fondoImagenOpciones" class="fondo-imagen-opciones">
+            </div>
+
+        <button id="cerrarPreferencias">Cerrar</button>
+    </div>
+
+    <div id="help-tooltip"></div>
+
+    <button id="logoutButton" style="display: none;">Cerrar Sesión</button>
+    <div style="text-align: center; margin-top: 30px; padding-bottom: 20px;">
+        <p style="font-size: 0.8em; color: #888;">&copy; 2025 OSZV-JIRH Corporativo. Todos los derechos reservados.</p>
+    </div>
+    <script type="module" src="./Acceso/sAcceso.js"></script>
+</body>
+</html>

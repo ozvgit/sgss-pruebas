@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Estatus</title>
+    <link rel="stylesheet" href="../estilos/eEstilos.css">
+
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js" defer></script>
+
+</head>
+<body>
+    <div class="contenedor">
+        <h1 id="tituloPrincipal">Gestión de Estatus</h1>
+        <p>Sesión restante: <span id="timer-value">0:00</span></p>
+    </div>
+
+    <main class="main-container">
+        <section id="seccion-crud">
+            <h1>Catálogo de Estatus</h1>
+            <div id="contenedorFormulario" class="contenedor-formulario-crud" style="display: none;">
+                <h2 id="tituloFormulario">Agregar nuevo Estatus</h2>
+                <form id="formulario">
+                    <input type="hidden" id="id">
+
+                    <div class="grupo-formulario">
+                        <label for="clave">Clave:</label>
+                        <input type="text" id="clave" required maxlength="20">
+                    </div>
+
+                    <div class="grupo-formulario">
+                        <label for="descripcion">Descripción:</label>
+                        <input type="text" id="descripcion" required maxlength="100">
+                    </div>
+                    <div class="acciones-formulario">
+                        <button type="submit" id="btnGuardar" class="btn btn-guardar"><i class="fas fa-save"></i> Guardar </button>
+                        <button type="button" id="btnCancelarFormulario" class="btn btn-cancelar"><i class="fas fa-times-circle"></i> Cancelar</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="contenedor-resultados-busqueda">
+                <div class="controles-busqueda">
+                    <input type="text" id="inputBusqueda" placeholder="Buscar por clave o nombre...">
+                    <!--select id="filtroEstatusBusqueda"></select-->
+                </div>
+
+                <div id="contenedorTarjetas" class="contenedor-tarjetas">
+                    <p class="mensaje-cargando" id="mensajeCargando">Cargando datos...</p>
+                    <p class="mensaje-sin-datos" id="mensajeSin" style="display: none;">No se encontraron datos con los filtros aplicados.</p>
+                    </div>
+
+                <div class="controles-paginacion">
+                    <button id="botonPaginaAnterior" class="btn btn-paginacion" disabled><i class="fas fa-arrow-left"></i> Anterior</button>
+                    <span id="infoPagina" class="info-paginacion">Página 1 de 1</span>
+                    <button id="botonPaginaSiguiente" class="btn btn-paginacion" disabled>Siguiente <i class="fas fa-arrow-right"></i></button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div class="floating-buttons-container">
+        <button id="btnAgregar" class="floating-button btn-add">
+            <i class="fas fa-plus-circle"></i> <span>Agregar </span>
+        </button>
+        <button id="btnExportarExcel" class="floating-button btn-export">
+            <i class="fas fa-file-excel"></i> <span>Exportar a Excel</span>
+        </button>
+        <button id="btnVolver" class="floating-button btn-back" >
+            <i class="fas fa-arrow-left"></i> <span>Volver</span>
+        </button>
+    </div>  
+    <footer style="text-align: center;">
+        <p>© 2025 Todos los derechos reservados.</p>
+    </footer>
+
+    <script type="module" src="./sEstatus.js"></script> 
+</body>
+</html>

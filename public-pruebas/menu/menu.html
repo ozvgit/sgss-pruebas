@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menú Principal</title>
+    <link rel="stylesheet" href="./cMenu.css"> 
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"> 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="icon" href="../assets/logo_2025_blanco.png" type="image/png">
+</head>
+
+<body>
+    <div class="contenedor">
+        <h1 id="tituloPrincipal">Corporativo-1666</h1>
+    </div>
+    
+    <main class="main-container">
+        <div id="menu-container">
+            <div class="bienvenida-con-logo">
+                <img src="../imagenes/logo_empresa_1.png" alt="Logo del Menú" class="menu-logo">
+                <h1 id="bienvenidaUsuario">Bienvenido al Menú v2.0</h1>
+            </div>
+            
+            <h2 id="nombreUsuario"></h2>
+                    
+            <p>Sesión restante: <span id="sessionTimer"></span></p>
+            
+            <div id="menu">
+                </div>
+        </div>
+        
+        <div class="contenedor-botones-flotantes" style="display: block;">
+            <button id="btnVolver" class="btn-flotante btnVolver" title="Cerrar Sesión">
+                <i class="fas fa-sign-out-alt"></i> </button>
+        </div>
+    </main>
+
+    <script type="module" src="./sMenu.js"></script>
+</body>
+</html>

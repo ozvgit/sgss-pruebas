@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador de Logs</title>
+
+<style>
+    /* Estilos generales para el cuerpo de la página */
+body {
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-attachment: fixed;
+    color: #f0f0f0; 
+    font-family: Arial, sans-serif;
+    padding: 20px;
+}
+
+/* Estilos para el contenedor del título y del temporizador */
+.contenedor {
+    background-color: rgba(0, 0, 0, 0.6); 
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 25px;
+    text-align: center;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+}
+
+#tituloPrincipal {
+    color: #ffffff;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+    margin-bottom: 10px;
+}
+
+/* Estilos para la tabla */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: rgba(255, 255, 255, 0.1); 
+    border-radius: 10px;
+    overflow: hidden; 
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(5px);
+}
+
+/* Estilos para los encabezados y celdas de la tabla */
+th, td {
+    padding: 12px 15px; 
+    text-align: left;
+    border: 1px solid rgba(255, 255, 255, 0.2); 
+    color: #ffffff;
+}
+
+th {
+    background-color: rgba(50, 50, 50, 0.8); 
+    color: #ffffff;
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 14px;
+    cursor: pointer; /* Agregado para indicar que es ordenable */
+    position: sticky; 
+    top: 0;
+    z-index: 10;
+}
+
+tr:nth-child(even) {
+    background-color: rgba(255, 255, 255, 0.05); 
+}
+
+/* Estilos para el contenedor de filtros */
+.filtro-container {
+    background-color: rgba(0, 0, 0, 0.6);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    color: #ffffff;
+    display: flex;
+    flex-wrap: wrap; 
+    gap: 15px;
+    align-items: center;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* Estilos para los inputs, selectores y botones de los filtros */
+/* Estilos para los campos de entrada de texto */
+.filtro-container input {
+    padding: 10px;
+    border: 1px solid #555;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    
+    /* Color del placeholder en inputs */
+    &::placeholder {
+        color: #cccccc;
+    }
+}
+
+/* Estilos para el selector de estado */
+.filtro-container select {
+    padding: 10px;
+    border: 1px solid #555;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    
+    /* Elimina la apariencia por defecto del sistema */
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    
+    /* Agrega un ícono de flecha personalizado */
+    background-image: url('data:image/svg+xml;utf8,<svg fill="%23ffffff" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/><path d="M0 0h24v24H0z" fill="none"/></svg>');
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 20px;
+    padding-right: 30px;
+}
+
+/* Estilos para las opciones del menú desplegable */
+.filtro-container select option {
+    background-color: #333;
+    color: #ffffff;
+}
+
+.filtro-container select {
+    /* Set a dark background and light text */
+    background-color: #333;
+    color: #fff;
+    /* Remove default system appearance for better control over styling */
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    /* Add a custom dropdown arrow */
+    background-image: url('data:image/svg+xml;utf8,<svg fill="%23ffffff" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/><path d="M0 0h24v24H0z" fill="none"/></svg>');
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 20px;
+    padding-right: 30px; /* Make space for the custom arrow */
+}
+
+/* Color del texto del placeholder en los inputs */
+.filtro-container input::placeholder {
+    color: #cccccc;
+}
+
+/* Estilos para los botones de aplicar filtros y acciones de borrado */
+.filtro-container button, .acciones-borrado button, .pagination-container button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    background-color: #007bff;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.filtro-container button:hover, .acciones-borrado button:hover, .pagination-container button:hover {
+    background-color: #0056b3;
+}
+
+/* Estilos para el contenedor de paginación */
+.pagination-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 25px;
+    gap: 15px;
+}
+
+.page-numbers button {
+    margin: 0 2px;
+    padding: 5px 10px;
+    border: 1px solid #555;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    cursor: pointer;
+}
+
+.page-numbers button.active {
+    background-color: #007bff;
+    color: white;
+    border-color: #007bff;
+}
+
+/* Estilos para los botones flotantes */
+.botones-flotantes {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 15px; /* Más espacio entre los botones */
+}
+
+.botones-flotantes button {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: none;
+    color: white;
+    font-size: 24px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); /* Sombra mejorada */
+    cursor: pointer;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.botones-flotantes button:hover {
+    transform: scale(1.1);
+}
+
+/* Estilos para los iconos de ordenamiento */
+.sortable {
+    position: relative;
+}
+
+.sort-icon {
+    display: inline-block;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 5px solid #fff; /* Icono blanco */
+    margin-left: 8px;
+    transition: transform 0.2s;
+    vertical-align: middle;
+}
+
+.sortable .sort-icon {
+    visibility: hidden;
+}
+
+.sortable.sorted .sort-icon {
+    visibility: visible;
+}
+
+.sortable.sorted.desc .sort-icon {
+    transform: rotate(180deg);
+}
+
+/* Estilos para la sección de borrado */
+.acciones-borrado {
+    margin-top: 15px;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end; /* Alinea los botones a la derecha */
+}
+
+
+/* Media query for small screens (e.g., mobile phones) */
+@media screen and (max-width: 768px) {
+    /* Force table to not be like a table anymore */
+    table, thead, tbody, th, td, tr {
+        display: block;
+    }
+
+    /* Hide table headers (except for the checkbox) */
+    thead tr {
+        position: absolute;
+        top: -9999px;
+        left: -9999px;
+    }
+
+    tr {
+        border: 1px solid #ccc;
+        margin-bottom: 15px;
+        display: flex;
+        flex-direction: column;
+        padding: 10px;
+        border-radius: 8px;
+    }
+
+    td {
+        border: none;
+        position: relative;
+        padding-left: 50%;
+        text-align: right;
+    }
+
+    /* Create the pseudo-elements that act as column headers */
+    td:before {
+        content: attr(data-label);
+        position: absolute;
+        left: 6px;
+        width: 45%;
+        padding-right: 10px;
+        white-space: nowrap;
+        text-align: left;
+        font-weight: bold;
+    }
+
+    /* Special styles for the first column (checkbox) */
+    tr:first-child td:first-child {
+        padding-left: 0;
+    }
+}
+</style>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+    <div class="contenedor">
+        <h1 id="tituloPrincipal">Logs de Operaciones</h1>
+        <p>Sesión restante: <span id="timer-value">0:00</span></p>
+    </div>
+
+    <div class="filtro-container">
+        <label for="filtroFechaInicio">Fecha de inicio:</label>
+        <input type="date" id="filtroFechaInicio">
+        <label for="filtroFechaFin">Fecha de fin:</label>
+        <input type="date" id="filtroFechaFin">
+        <label for="filtroOperacion">Operación:</label>
+        <input type="text" id="filtroOperacion" placeholder="Ej: inicio_sesion">
+
+        <label for="filtroEstado">Estado:</label>
+        <select id="filtroEstado">
+            <option value="">Todos</option>
+            <option value="éxito">Éxito</option>
+            <option value="falla">Falla</option>
+        </select>
+        <button id="aplicarFiltros">Aplicar Filtros</button>
+    </div>
+
+    <table id="tablaLogs">
+        <thead>
+        <tr>
+            <th><input type="checkbox" id="seleccionarTodos"></th>
+            <th id="sort-fecha" data-sort="fecha" class="sortable">Fecha <span class="sort-icon"></span></th>
+            <th id="sort-operacion" data-sort="operacion" class="sortable">Operación <span class="sort-icon"></span></th>
+            <th id="sort-estado" data-sort="estado" class="sortable">Estado <span class="sort-icon"></span></th>
+             <th id="sort-usuario" data-sort="idUsuario" class="sortable">Usuario <span class="sort-icon"></span></th>
+            <th id="sort-pagina" data-sort="pagina" class="sortable">Página <span class="sort-icon"></span></th>
+            <th id="sort-dispositivo" data-sort="dispositivo" class="sortable">Dispositivo <span class="sort-icon"></span></th>
+            <th>ID Transacción</th>
+            <th>Detalles</th>
+            <th>Acciones</th>
+        </tr>
+        </thead>
+        <tbody id="tbodyLogs">
+            <tr><td colspan="8">Cargando logs...</td></tr>
+        </tbody>
+    </table>
+
+    <!--div class="acciones-borrado">
+        <button id="eliminarSeleccionados">Eliminar Seleccionados</button>
+        <button id="eliminarTodos">Eliminar Todos</button>
+    </div-->
+
+    <div class="botones-flotantes">
+        <button id="refrescarLogs" title="Refrescar logs" style="background-color: #28a745;">🔄</button>
+        <button id="exportarLogs" title="Exportar a CSV" style="background-color: #ffc107;">⬇️</button>
+        <button id="volverPagina" title="Volver a la página anterior" style="background-color: #17a2b8;">⬅️</button>
+        <button id="eliminarSeleccionados" style="background-color: #dc3545;">🗑️</button>
+        <button id="eliminarTodos" style="background-color: #6c757d;">❌</button>    
+</div>
+
+    <div class="pagination-container">
+        <button id="prevPageBtn" disabled>&lt;&lt; Anterior</button>
+        <div id="pageNumbers" class="page-numbers">
+            <span id="infoPaginaLogs"></span>
+        </div>
+        <button id="nextPageBtn">Siguiente &gt;&gt;</button>
+    </div>
+
+    <script type="module" src="./sVisor_Log.js"></script>
+</body>
+</html>

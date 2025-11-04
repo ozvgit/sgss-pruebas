@@ -1,0 +1,1902 @@
+/* Reinicio CSS Universal */
+*, *::before, *::after {
+    box-sizing: border-box; /* Crucial: padding y border se incluyen en el width/height */
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    width: 100%;
+    overflow-x: hidden; /* Elimina el scroll horizontal no deseado */
+    font-family: 'Roboto', sans-serif; /* Usar Roboto si está disponible, sino sans-serif */
+    color: #333; /* Color de texto general (se sobrescribe en secciones) */
+    min-height: 100vh; /* Asegura que el body ocupe al menos la altura de la ventana */
+    display: flex;
+    flex-direction: column; /* Para que el footer se pegue abajo */
+
+    background-image: url('../assets/fondo_azul_c.jpg'); /* ¡Asegúrate de que la ruta sea correcta! */
+    background-size: cover; /* Cover the entire viewport */
+    background-position: center; /* Center the image */
+    background-repeat: no-repeat; /* Prevent the image from repeating */
+    background-attachment: fixed; /* Mantiene la imagen fija al hacer scroll */
+    transition: background-image 0.5s ease-in-out, background-color 0.5s ease-in-out;
+}
+
+.contenedor { /* Este es tu nuevo div que contiene el h1 principal */
+    /* background-image: url("../images/foto_trops.jpeg"); */ /* Lo quitamos porque el fondo va en el body */
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    padding: 20px 0;
+    color: rgb(7, 5, 5); /* Esto es el color general del texto dentro del .contenedor */
+    text-align: center;
+    width: 100%;
+    height: 150px; /* Mantén la altura o ajústala según necesites para el espacio del título */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-bottom: 1px solid #ccc; /* Línea de separación, si aún la quieres */
+    background-color: transparent;
+    flex-direction: column;
+}
+
+.contenedor h1#tituloPrincipal {
+    color: #0918eb; /* Blanco puro para el texto */
+    background-color: transparent; /* Fondo transparente, idealmente sobre un fondo oscuro para que resalte */
+    
+    /* Efecto de brillo "fluorescente" */
+    text-shadow: 
+        0 0 5px #FFFFFF,  /* Sombra más cercana, blanca */
+        0 0 10px #FFFFFF, /* Sombra un poco más difusa */
+        0 0 15px #FFFFFF, /* Sombra aún más difusa */
+        0 0 20px rgba(255, 255, 255, 0.7); /* Opcional: una sombra más grande y ligeramente transparente para un halo más suave */
+    
+    /* Otras propiedades para mejorar la apariencia (opcional, ajusta según tu diseño) */
+    font-family: 'Arial Black', sans-serif; /* Fuente que resalte */
+    font-size: 1em; /* Ajusta el tamaño según necesites */
+    letter-spacing: 2px; /* Espaciado entre letras para mayor impacto */
+    text-transform: uppercase; /* Convertir a mayúsculas para un look más audaz */
+    margin: 0; /* Elimina cualquier margen predeterminado que pudiera desplazarlo */
+    text-align: center; /* Buena práctica, aunque align-items: center ya ayuda */
+}
+
+.contenedor p { 
+    color: white; 
+}
+
+h1 {
+    color: white;
+    font-weight: bold;
+    background-color: transparent; /* Azul marino brillante (hex) */
+    text-align: center; /* Opcional: si quieres el texto centrado en su línea */
+    padding: 5px 10px; /* Ajusta el padding vertical y horizontal según necesites */
+    margin-bottom: 15px; /* Opcional: ajusta el margen inferior */
+    display: inline-block; /* Hace que el fondo solo ocupe el ancho del contenido */
+}
+
+.settings-and-timer-container {
+    display: flex;
+    flex-direction: column; /* Apila el botón y el span verticalmente */
+    align-items: center;    /* Centra horizontalmente el contenido dentro de este contenedor */
+    gap: 5px;               /* Espacio entre el botón y el temporizador */
+    position: absolute; /* Ajusta la posición para que no empuje el logo-title-container */
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.settings-icon {
+    background: none;
+    border: none;
+    font-size: 2.5em; /* Tamaño del icono por defecto */
+    cursor: pointer;
+    color: white; 
+    padding: 0; 
+    line-height: 1; 
+    animation: spin 4s linear infinite; /* Aplica la animación de giro */
+}
+
+.settings-icon:hover {
+    color: #00FFFF; /* Cambio de color al pasar el ratón */
+}
+
+#timer-value {
+    font-size: 0.9em; /* Tamaño de fuente del temporizador */
+    color: white; /* Color del texto del temporizador */
+    font-weight: bold; /* Opcional: negrita */
+}
+
+/* Animación de giro para el icono de ajustes */
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* --- ESTILOS PARA EL MODAL DE PERSONALIZACIÓN --- */
+.modalCuztomizacion {
+    display: none; /* Oculto por defecto */
+    position: fixed; /* Posición fija en la pantalla */
+    z-index: 2000; /* Siempre encima de todo */
+    left: 0;
+    top: 0;
+    width: 100%; /* Cubre toda la pantalla */
+    height: 100%;
+    overflow: auto; /* Permite desplazamiento si el contenido es grande */
+    background-color: rgba(0, 0, 0, 0.7); /* Fondo oscuro semi-transparente */
+    backdrop-filter: blur(5px); /* Efecto de desenfoque, un poco menos intenso que en el modal content */
+    -webkit-backdrop-filter: blur(5px); /* Compatibilidad Safari */
+    justify-content: center;
+    align-items: center;
+}
+
+.modalCuztomizacion-content {
+    background-color: rgba(135, 206, 235, 0.2); /* Azul cielo (SkyBlue) con 20% de opacidad */
+    
+    /* Efecto "Glassmorphism" (desenfoque de lo que está detrás) */
+    backdrop-filter: blur(10px) saturate(180%); /* Desenfoque y saturación */
+    -webkit-backdrop-filter: blur(10px) saturate(180%); /* Para compatibilidad con Safari */
+    
+    /* Borde sutil para definir el cristal */
+    border: 1px solid rgba(255, 255, 255, 0.3); /* Borde blanco semi-transparente */
+    border-radius: 10px;
+    
+    /* Sombra más suave y extendida para realzar el efecto */
+    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37); /* Sombra azulada sutil */
+
+    padding: 20px;
+    position: relative; /* Para posicionar el botón de cerrar */
+    animation-name: animatemodal;
+    animation-duration: 0.4s;
+    transform: translateY(-50px); /* Empieza un poco arriba */
+    opacity: 0; /* Empieza transparente */
+    animation-fill-mode: forwards; /* Mantiene el estado final de la animación */
+
+    width: 90%; /* Ajusta el ancho si lo necesitas, por ejemplo, 80% o 600px */
+    max-width: 700px; /* Un ancho máximo para pantallas grandes */
+    
+    height: auto; /* Permite que la altura se ajuste a su contenido hasta el límite */
+    max-height: 350px; /* <--- AJUSTA ESTE VALOR: Prueba con 300px, 350px, 400px. */
+    overflow-y: auto;
+
+    color: #FFFFFF; /* Texto blanco */
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Animación de entrada para el modal */
+@keyframes animatemodal {
+    from { transform: translateY(-50px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.close-button {
+    color: #aaa;
+    font-size: 38px;
+    font-weight: bold;
+    position: absolute; /* Posicionamiento absoluto para el botón de cerrar */
+    top: 10px;
+    right: 20px;
+    cursor: pointer;
+    transition: color 0.3s ease;
+}
+
+.close-button:hover,
+.close-button:focus {
+    color: #333;
+    text-decoration: none;
+}
+
+.image-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 15px;
+    padding: 10px; /* Asegura un padding dentro de la galería */
+    border: 1px solid #ccc; /* Un borde para visualizar el área de la galería */
+    border-radius: 8px;
+    background-color: #f9f9f9; /* Fondo claro para las miniaturas */
+    max-height: 250px; /* Limita la altura y permite el scroll */
+    overflow-y: auto;
+}
+
+/* --- Estilos para el CONTENEDOR de cada miniatura (el DIV con la clase image-thumbnail) --- */
+.modalCuztomizacion-content .image-thumbnail { /* Apunta al div con la clase 'image-thumbnail' */
+    width: 120px; /* Ancho deseado para cada miniatura */
+    height: 90px; /* Alto deseado para cada miniatura */
+    cursor: pointer;
+    border: 2px solid transparent;
+    border-radius: 5px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    transition: all 0.3s ease;
+    overflow: hidden; /* **MUY IMPORTANTE:** Oculta cualquier parte de la imagen que se desborde del div */
+    position: relative; /* Necesario para posicionar el párrafo del nombre */
+    display: flex; /* Para centrar el contenido (imagen y texto) dentro del div */
+    flex-direction: column; /* Apila la imagen y el texto */
+    align-items: center; /* Centra horizontalmente el contenido */
+    justify-content: center; /* Centra verticalmente el contenido */
+}
+
+/* --- Estilos para la IMAGEN DENTRO de la miniatura (la etiqueta <img>) --- */
+.modalCuztomizacion-content .image-thumbnail img { /* Apunta a la <img> dentro del div */
+    width: 100%; /* La imagen ocupa el 100% del ancho de su div padre (50px) */
+    height: 100%; /* La imagen ocupa el 100% del alto de su div padre (50px) */
+    object-fit: cover; /* Recorta la imagen para que rellene el contenedor sin distorsionar */
+    border-radius: 3px; /* Pequeño radio para la imagen */
+}
+
+.modalCuztomizacion-content .image-thumbnail p {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    color: white;
+    font-size: 0.7em;
+    padding: 3px 5px;
+    margin: 0;
+    text-align: center;
+    pointer-events: none; /* Permite que el clic atraviese el texto */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Estilo para la miniatura seleccionada */
+.modalCuztomizacion-content .image-thumbnail.selected {
+    border-color: #00FFFF; /* Borde fluorescente cuando está seleccionada */
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.7); /* Sombra brillante */
+}
+
+/* Estilo al pasar el ratón por encima */
+.modalCuztomizacion-content .image-thumbnail:hover {
+    transform: scale(1.05); /* Ligeramente más grande al pasar el ratón */
+    border-color: #00FFFF; /* También cambia el color del borde al pasar el ratón */
+}
+
+.customization-section {
+    margin-bottom: 25px; /* Espacio entre las secciones */
+    padding: 15px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1); /* Línea divisoria sutil */
+}
+
+.customization-section:last-child {
+    border-bottom: none; /* No poner línea divisoria en la última sección */
+}
+
+.customization-section h3 {
+    color: #FFFFFF; /* Texto blanco */
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+    margin-top: 0;
+    margin-bottom: 10px;
+    font-size: 1.2em; /* Un poco más grande que el texto normal */
+}
+
+.customization-section p {
+    font-size: 0.95em;
+    color: #FFFFFF; /* Texto blanco */
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+    line-height: 1.5;
+    margin-bottom: 15px;
+}
+
+/* Estilos para el contenedor del selector de color personalizado */
+.custom-color-picker-container {
+    display: flex;
+    align-items: center;
+    gap: 15px; /* Espacio entre el input y el display */
+    margin-top: 10px;
+    position: relative; /* Es importante para posicionar el input invisible */
+    width: fit-content; /* Ajustar al contenido */
+}
+
+/* Ocultar el input type="color" por defecto, pero mantener su funcionalidad */
+.color-picker-input {
+    -webkit-appearance: none; /* Chrome, Safari */
+    -moz-appearance: none;    /* Firefox */
+    appearance: none;         /* Estándar */
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    width: 60px; /* Ancho un poco más que el display para que lo cubra */
+    height: 60px; /* Alto un poco más que el display */
+    padding: 0;
+    overflow: hidden;
+    position: absolute; /* Posicionamiento absoluto para superponer */
+    top: 0;
+    left: 0;
+    opacity: 0; /* ¡Hacerlo completamente invisible! */
+    z-index: 2; /* Asegurar que esté por encima del display para ser clickeable */
+}
+
+/* Fallback para asegurar que el swatch del input sea transparente en algunos navegadores */
+.color-picker-input::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+.color-picker-input::-webkit-color-swatch {
+    border: none;
+}
+.color-picker-input::-moz-color-swatch {
+    border: none;
+}
+
+/* Estilos para el div contenedor del icono (si ya lo tienes, solo verifica las dimensiones) */
+.selected-color-display {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 50px; /* Tamaño del círculo de visualización de color */
+    height: 50px; /* Tamaño del círculo de visualización de color */
+    border: 1px solid rgba(255, 255, 255, 0.3); /* Borde sutil del "vidrio" */
+    border-radius: 50%; /* Circular */
+    cursor: pointer;
+    transition: background-color 0.3s ease, filter 0.3s ease;
+    background-color: rgba(255, 255, 255, 0.1); /* Fondo inicial semi-transparente claro */
+}
+
+.selected-color-display:hover {
+    filter: brightness(1.2); /* Un poco más de brillo al pasar el mouse */
+}
+
+/* --- ¡Aquí los cambios clave para el icono! --- */
+.color-icon {
+    font-size: 1.5em; /* Ajusta este valor para controlar el tamaño del icono (ej. 1.2em, 1.8em) */
+    /* Propiedades para el efecto arcoíris */
+    background-image: linear-gradient(to right, 
+        #FF0000, /* Rojo */
+        #FF7F00, /* Naranja */
+        #FFFF00, /* Amarillo */
+        #00FF00, /* Verde */
+        #0000FF, /* Azul */
+        #4B0082, /* Índigo */
+        #8B00FF  /* Violeta */
+    );
+    -webkit-background-clip: text; /* Recorta el fondo al texto para navegadores WebKit */
+    background-clip: text;          /* Recorta el fondo al texto */
+    color: transparent;             /* Hace el texto transparente para que se vea el fondo */
+    
+    /* Opcional: una sombra sutil para que resalte más, similar a un brillo */
+    text-shadow: 0 0 5px rgba(255, 255, 255, 0.8);
+}
+
+/* --- ESTILOS PRINCIPALES DEL CONTENEDOR (MAIN) --- */
+.main-container {
+    flex-grow: 1; /* Ocupa el espacio disponible para empujar el footer hacia abajo */
+    padding: 20px;
+    max-width: 1200px; /* Ancho máximo para el contenido principal */
+    margin: 20px auto; /* Centra el contenido y añade margen superior/inferior */
+
+    background-color: rgba(0, 0, 0, 0.7);/* Azul cielo con 10% de opacidad (transparente) */
+    backdrop-filter: blur(8px) saturate(180%); /* Efecto de desenfoque y saturación */
+    -webkit-backdrop-filter: blur(8px) saturate(180%); /* Para compatibilidad con navegadores WebKit */
+    border: 1px solid rgba(255, 255, 255, 0.2); /* Borde blanco sutil y semi-transparente */
+    box-shadow: 
+        0 8px 32px 0 rgba(31, 38, 135, 0.2), /* Sombra para profundidad y brillo sutil */
+        0 0 25px rgba(0, 191, 255, 0.3); /* Resplandor azul fluorescente (más sutil que en el header) */
+    
+    border-radius: 10px; /* Mantiene tus bordes redondeados */
+
+    /* Asegura que el texto dentro del main-container sea legible */
+    color: #F0F8FF; /* Blanco azulado claro para el texto general */
+    text-shadow: 0 0 5px rgba(0, 0, 0, 0.3); /* Sombra sutil para el texto */
+
+    transition: all 0.3s ease; /* Para transiciones suaves */
+}
+
+.main-container h1,
+.main-container h2 {
+    color: #E0FFFF; /* Blanco azulado brillante para los títulos */
+    text-shadow: 0 0 10px rgba(0, 191, 255, 0.8); /* Brillo azul fluorescente */
+    margin-bottom: 20px;
+    font-weight: bold;
+    text-align: center; /* Centra tus títulos si lo deseas */
+}
+
+/* Sección de CRUD  (Contenedor Principal) */
+#seccion-crud {
+    padding: 20px; /* Padding interno para la sección */
+    /* Este ID engloba todo, por lo que su color de fondo ya viene del main-container */
+}
+
+#seccion-crud h1 {
+    text-align: center;
+    color: #E0FFFF; /* Consistente con los títulos de tu tema */
+    text-shadow: 0 0 10px rgba(0, 191, 255, 0.8);
+    margin-bottom: 30px;
+    font-size: 2em;
+}
+
+/* Contenedores CRUD y Resultados de Búsqueda */
+.crud-form-container,
+.contenedor-resultados-busqueda {
+    background-color: rgba(0, 0, 50, 0.2); /* Fondo oscuro muy sutil para estas secciones internas */
+    border-radius: 10px;
+    padding: 15px;
+    margin-bottom: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 10px rgba(0, 200, 255, 0.1); /* Sombra interna para un brillo sutil */
+    color: #F0F8FF; /* Color de texto predeterminado para estas secciones */
+
+    display: flex;          /* Habilita Flexbox */
+    flex-direction: column; /* Apila los elementos hijos verticalmente */
+    gap: 20px;              /* Espacio entre .controles-busqueda y #contenedorTarjetas */
+}
+
+#contenedorTarjetas {
+    /* Establece una altura máxima para el contenedor */
+    max-height: 600px; /* Puedes ajustar este valor según tus necesidades */
+
+    /* Añade la barra de desplazamiento vertical si el contenido excede la altura máxima */
+    overflow-y: auto; 
+
+    /* Opcional: Estilo para la barra de desplazamiento (para navegadores WebKit como Chrome/Safari) */
+    /* Estas reglas pueden ir en un bloque de estilo separado si lo prefieres */
+    &::-webkit-scrollbar {
+        width: 10px;
+    }
+    &::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+    }
+    &::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 10px;
+    }
+    &::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+
+    /* Asegúrate de que el contenedor tenga un comportamiento de flexbox o grid adecuado
+       para que sus hijos (las tarjetas de producto) se ajusten correctamente. */
+    display: flex; /* O grid, dependiendo de tu layout actual */
+    flex-wrap: wrap; /* Para que las tarjetas se envuelvan a la siguiente línea */
+    gap: 20px; /* Espacio entre las tarjetas */
+    justify-content: center; /* Centra las tarjetas horizontalmente */
+    padding: 20px; /* Añade un poco de relleno alrededor */
+}
+
+.crud-form-container {
+    display: none; /* Oculto por defecto, se muestra con JS */
+    margin: 30px auto; /* Centra el formulario si está visible */
+    max-width: 600px;
+    animation: fadeIn 0.5s ease-out; /* Animación de entrada */
+}
+
+.crud-form-container h2 {
+    text-align: center;
+    color: #E0FFFF; /* Consistente con los títulos */
+    text-shadow: 0 0 10px rgba(0, 191, 255, 0.8);
+    margin-bottom: 25px;
+    font-size: 1.8em;
+}
+
+/* --- ESTILOS para el contenedor de las tarjetas --- */
+/* Cambiado de .contenedor-resultados-busqueda a .card-container  */
+.card-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 25px;
+    padding: 15px;
+    background-color: rgba(0, 0, 50, 0.1); /* Fondo muy sutil para el contenedor de tarjetas */
+    border-radius: 8px;
+    box-shadow: inset 0 0 8px rgba(0, 200, 255, 0.05); /* Sombra interna sutil */
+}
+
+.mensaje-cargando {
+    grid-column: 1 / -1; /* Centra el mensaje en todas las columnas */
+    text-align: center;
+    color: #ADD8E6; /* Color de texto que se alinea con el tema */
+    font-style: italic;
+    padding: 20px;
+}
+
+/* --- Estilos base para cada tarjeta de producto --- */
+.card {
+    background-color: rgba(0, 0, 50, 0.3); /* Fondo oscuro semi-transparente */
+    border: 1px solid rgba(255, 255, 255, 0.2); /* Borde sutil */
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4), 0 0 15px rgba(0, 150, 255, 0.3); /* Sombra y brillo Tron */
+    padding: 20px;
+    flex: 1 1 calc(33% - 40px); /* Para 3 tarjetas por fila en escritorio (ajusta el 33% y el 40px según tu gap) */
+    max-width: 350px; /* Ancho máximo para cada tarjeta en escritorio */
+    justify-self: center; 
+    align-self: stretch;
+    display: flex;
+    flex-direction: column; /* Apila el contenido dentro de la tarjeta */
+    justify-content: space-between; /* Empuja el footer o acciones hacia abajo */
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    color: #F0F8FF; /* Color de texto general para la tarjeta */
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.5); /* Sombra sutil para el texto */
+}
+
+.card:hover {
+    transform: translateY(-5px); /* Ligeramente elevado al pasar el mouse */
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 25px rgba(0, 191, 255, 0.6); /* Brillo más intenso */
+}
+
+/* --- Estilos para el encabezado de la tarjeta --- */
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 10px;
+}
+
+.card-header .card-actions-start {
+    display: flex; /* Habilitar Flexbox para los botones/iconos dentro */
+    align-items: center;
+    gap: 5px; /* Espacio entre los botones (ajusta según necesites) */
+    margin-right: 15px; /* Espacio a la derecha de los iconos para separarlos del título */
+}
+
+.card-header h3 {
+    margin: 0;
+    font-size: 1.3em;
+    color: #E0FFFF; /* Blanco azulado brillante para títulos */
+    text-shadow: 0 0 8px rgba(0, 191, 255, 0.7); /* Brillo fluorescente */
+}
+
+.card-clave {
+    font-weight: bold;
+    margin-right: 10px; /* Espacio entre la clave y el nombre */
+}
+
+.card-estatus {
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 1em;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
+    white-space: nowrap; /* Evita que el texto del estatus se rompa */
+}
+
+.estatus-activa {
+    background-color: rgba(0, 191, 255, 0.7); /* Azul Tron para activo */
+    box-shadow: 0 0 10px rgba(0, 191, 255, 0.5);
+}
+
+.estatus-inactiva {
+    background-color: rgba(255, 69, 0, 0.7); /* Naranja rojizo para inactivo */
+    box-shadow: 0 0 8px rgba(255, 69, 0, 0.4);
+}
+
+/* --- Estilos para el cuerpo de la tarjeta --- */
+.card-body {
+    flex-grow: 1; /* Permite que el cuerpo ocupe el espacio disponible */
+    margin-bottom: 15px;
+    padding-top: 10px; /* Un poco de espacio arriba del cuerpo */
+}
+
+.card-body p {
+    margin: 5px 0;
+    color: #ADD8E6; /* Azul claro para el texto general del cuerpo */
+    font-size: 0.95em;
+    text-shadow: 0 0 2px rgba(0,0,0,0.3);
+}
+
+.card-body ul {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0 0;
+    border-top: 1px dashed rgba(255, 255, 255, 0.1);
+    padding-top: 10px;
+}
+
+.card-body ul li {
+    background-color: rgba(0, 0, 50, 0.1); /* Fondo sutil para cada precio */
+    padding: 5px 10px;
+    border-radius: 5px;
+    margin-bottom: 5px;
+    font-size: 0.85em;
+    color: #F0F8FF; /* Texto claro para los precios */
+    text-shadow: 0 0 1px rgba(0,0,0,0.2);
+}
+
+/* --- Estilos para las acciones (botones) de la tarjeta --- */
+.card-actions {
+    display: flex;
+    justify-content: flex-end; /* Alinea los botones a la derecha */
+    gap: 10px; /* Espacio entre los botones */
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Reutilizando y ajustando los estilos de botones existentes */
+.card-actions-start .btn-edit,
+.card-actions-start .btn-delete {
+    width: 35px; /* Ancho fijo para el botón */
+    height: 35px; /* Alto fijo para el botón */
+    padding: 0; /* Eliminamos el padding para que no se vea */
+    margin: 0 5px; /* Espacio entre los botones/iconos */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%; /* Hacemos el botón redondo para que se vea más como un "icono" */
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.3s ease;
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.5); /* Mantén el text-shadow si quieres */
+    border: none; /* Elimina el borde por defecto del botón */
+}
+
+.card-actions-start .btn-edit {
+    background-color: rgba(255, 165, 0, 0.7); /* Naranja */
+    color: #FFFFFF;
+    box-shadow: 0 0 10px rgba(255, 165, 0, 0.4);
+}
+.card-actions-start .btn-edit:hover {
+    background-color: rgba(255, 180, 0, 0.8);
+    box-shadow: 0 0 15px rgba(255, 180, 0, 0.6);
+    transform: translateY(-2px);
+}
+
+.card-actions-start .btn-delete {
+    background-color: rgba(255, 0, 0, 0.7); /* Rojo */
+    color: #FFFFFF;
+    box-shadow: 0 0 10px rgba(255, 0, 0, 0.4);
+}
+.card-actions-start .btn-delete:hover {
+    background-color: rgba(255, 30, 30, 0.8);
+    box-shadow: 0 0 15px rgba(255, 30, 30, 0.6);
+    transform: translateY(-2px);
+}
+
+/* --- Estilos para los grupos de formulario (labels, inputs, selects) --- */
+.form-group {
+    margin-bottom: 15px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 5px;
+    color: #ADD8E6; /* Azul claro para las etiquetas */
+    font-weight: bold;
+    text-shadow: none; /* Quitar sombra de texto si no la quieres en labels */
+}
+
+/* ESTILOS PARA TODOS LOS INPUTS Y SELECTS EN FORM-GROUP Y price-input-group */
+.form-group input[type="text"],
+.form-group input[type="number"],
+.form-group select,
+.form-group textarea,
+.price-input-group input[type="text"],
+.price-input-group input[type="number"],
+.price-input-group select {
+    width: calc(100% - 20px); /* Ajusta el ancho para el padding */
+    padding: 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.3); /* Borde claro y translúcido */
+    background-color: rgba(255, 255, 255, 0.1);  /*   Fondo translúcido */
+    color: white;
+    font-size: 1em;
+    transition: all 0.2s ease;
+
+    /* --- PROPIEDADES CLAVE PARA ANULAR ESTILOS NATIVOS Y AGREGAR FLECHA --- */
+    -webkit-appearance: none; /* Para Chrome, Safari, Edge */
+    -moz-appearance: none;    /* Para Firefox */
+    appearance: none;         /* Estándar */
+
+    /* Añade una flecha personalizada con SVG si eliminas la nativa (solo para select) */
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23ECF0F1%22%20d%3D%22M287%2C114.7L154.5%2C247.1c-2.3%2C2.3-5.3%2C3.5-8.4%2C3.5s-6.1-1.2-8.4-3.5L5.4%2C114.7c-4.5-4.5-4.5-11.7%2C0-16.2c4.5-4.5%2C11.7-4.5%2C16.2%2C0l130.6%2C130.8l130.6-130.8c4.5-4.5%2C11.7-4.5%2C16.2%2C0C291.5%2C102.9%2C291.5%2C110.2%2C287%2C114.7z%22%2F%3E%3C%2Fsvg%3E');
+    background-repeat: no-repeat;
+    background-position: right 10px center; /* Posiciona la flecha a la derecha */
+    background-size: 10px; /* Tamaño de la flecha */
+    padding-right: 30px; /* Asegura espacio para la flecha y evita que el texto la cubra */
+}
+
+/* --- ESTILOS CLAVE PARA LAS OPCIONES INDIVIDUALES DEL SELECT --- */
+.form-group select option,
+.price-input-group select option {
+    background-color: #1a1a3a; /* Un fondo sólido y oscuro para las opciones */
+    color: #E0FFFF; /* Un color de texto claro y brillante para las opciones */
+    /* Asegúrate de que no haya otros estilos que anulen esto */
+}
+
+/* Remover la flecha del select para los inputs normales */
+.form-group input[type="text"],
+.form-group input[type="number"],
+.form-group input[type="date"],
+.form-group textarea,
+.price-input-group input[type="text"],
+.price-input-group input[type="number"] {
+    background-image: none;
+    padding-right: 10px; /* Restaura el padding original */
+}
+
+.form-group input[type="date"] {
+    width: calc(100% - 20px);
+    padding: 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background-color: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-size: 1em;
+    transition: all 0.2s ease;
+    
+    /* ¡Muy importante! Restaura el padding derecho para dejar espacio al icono nativo. */
+    padding-right: 10px;
+    
+    /* El background-image DEBE ser none o no definido en DATE, para evitar el SVG de la flecha */
+    background-image: none;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+    /* El filtro invierte los colores (blanco se vuelve negro, y negro se vuelve blanco) */
+    filter: invert(1);
+    
+    /* Ajustes opcionales para visibilidad y tamaño */
+    cursor: pointer;
+    opacity: 1; /* Asegúrate de que no esté oculto */
+    transform: scale(1.2); 
+}
+.form-group input::placeholder,
+.price-input-group input::placeholder,
+.form-group textarea::placeholder {
+    color: rgba(240, 248, 255, 0.6); /* Placeholder más claro y visible */
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus,
+.price-input-group input:focus,
+.price-input-group select:focus {
+    outline: none;
+    border-color: #00BFFF; /* Borde cian al enfocar */
+    box-shadow: 0 0 8px rgba(0, 191, 255, 0.7); /* Brillo al enfocar */
+}
+
+.form-group textarea {
+    resize: vertical; /* Permite redimensionar verticalmente */
+    min-height: 80px;
+}
+
+/* Múltiples Precios en el Formulario */
+#contenedorPreciosProducto {
+    border: 1px dashed rgba(255, 255, 255, 0.2);
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 10px;
+    margin-bottom: 15px;
+    max-height: 250px; /* Limitar altura para scroll si hay muchos precios */
+    overflow-y: auto;
+    background-color: rgba(0, 0, 50, 0.1);
+}
+
+.price-input-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    align-items: center;
+    flex-wrap: wrap; /* Permitir que los elementos se envuelvan en pantallas pequeñas */
+}
+
+.price-input-group input,
+.price-input-group select {
+    flex: 1; /* Distribuye el espacio de forma equitativa */
+    min-width: 120px; /* Asegura un ancho mínimo */
+    padding: 8px 10px;
+}
+
+.price-input-group .btn-remove-price {
+    background-color: rgba(255, 50, 50, 0.7); /* Rojo semi-transparente */
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    font-size: 1.2em;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    flex-shrink: 0; /* Evitar que se encoja */
+    box-shadow: 0 0 8px rgba(255, 50, 50, 0.4);
+}
+
+.price-input-group .btn-remove-price:hover {
+    background-color: rgba(255, 80, 80, 0.8);
+    box-shadow: 0 0 12px rgba(255, 80, 80, 0.6);
+}
+
+/* --- Estilos para todos los botones CRUD (Guardar, Cancelar, Añadir Precio, etc.) --- */
+.btn-save, .btn-cancel, .btn-add-item, .btn-search, .btn-reset-customization {
+    padding: 10px 20px;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.3s ease;
+    text-shadow: 0 0 5px rgba(0, 0, 0, 0.5); /* Sombra de texto para todos los botones */
+    margin-right: 10px; /* Espacio entre botones (ajusta si es necesario) */
+}
+
+.btn-add-item {
+    background-color: rgba(0, 150, 255, 0.8); /* Azul fluorescente para añadir */
+    color: #FFFFFF;
+    box-shadow: 0 0 15px rgba(0, 191, 255, 0.5);
+    display: block; /* Para que ocupe su propia línea y el margen auto funcione */
+    margin-top: 15px; /* Espacio superior */
+    width: fit-content; /* Se ajusta al contenido */
+}
+
+.btn-add-item:hover {
+    background-color: rgba(0, 191, 255, 0.9);
+    box-shadow: 0 0 20px rgba(0, 220, 255, 0.8);
+    transform: translateY(-2px);
+}
+
+/* Acciones del Formulario (Guardar/Cancelar) */
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.btn-save {
+    background-color: rgba(0, 150, 255, 0.8); /* Azul fluorescente */
+    color: #FFFFFF;
+    box-shadow: 0 0 15px rgba(0, 191, 255, 0.5);
+}
+
+.btn-save:hover {
+    background-color: rgba(0, 191, 255, 0.9);
+    box-shadow: 0 0 20px rgba(0, 220, 255, 0.8);
+    transform: translateY(-2px);
+}
+
+.btn-cancel {
+    background-color: rgba(255, 50, 50, 0.7); /* Rojo semi-transparente */
+    color: #FFFFFF;
+    box-shadow: 0 0 10px rgba(255, 50, 50, 0.4);
+}
+
+.btn-cancel:hover {
+    background-color: rgba(255, 80, 80, 0.8);
+    box-shadow: 0 0 15px rgba(255, 80, 80, 0.6);
+    transform: translateY(-2px);
+}
+
+/* Botón de Restablecer Personalización (dentro del modal) */
+.btn-reset-customization {
+    background-color: rgba(255, 50, 50, 0.7); /* Rojo para restablecer */
+    color: white;
+    padding: 12px 25px;
+    border: none;
+    border-radius: 7px;
+    font-size: 1em;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+    box-shadow: 0 0 10px rgba(255, 50, 50, 0.4);
+    display: block; /* Para que ocupe su propia línea */
+    margin: 20px auto 0 auto; /* Centrar el botón */
+}
+
+.btn-reset-customization:hover {
+    background-color: rgba(255, 80, 80, 0.8);
+    transform: translateY(-2px);
+    box-shadow: 0 0 15px rgba(255, 80, 80, 0.6);
+}
+
+
+/* --- ESTILOS DE LA SECCIÓN DE BÚSQUEDA Y FILTRO --- */
+.search-results-container {
+    margin-top: 30px;
+}
+
+.controles-busqueda {
+    display: flex;
+    flex-direction: column; /* Cambiado a columna para mejor responsividad por defecto */
+    gap: 15px;
+    margin-bottom: 20px;
+    width: 100%;
+}
+
+
+#inputBusqueda {
+    flex: 2; /* Ocupa más espacio */
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 1em;
+    min-width: 200px; /* Ancho mínimo para el input de búsqueda */
+    background-color: rgba(255, 255, 255, 0.1); /* Fondo semi-transparente */
+    color: #F0F8FF; /* Color de texto claro */
+    border: 1px solid rgba(0, 191, 255, 0.5); /* Borde azul claro */
+    box-shadow: 0 0 5px rgba(0, 191, 255, 0.3); /* Sombra para el glow */
+}
+
+#inputBusqueda::placeholder {
+    color: rgba(240, 248, 255, 0.6); /* Placeholder más visible */
+}
+
+#inputBusqueda:focus {
+    box-shadow: 0 0 10px rgba(0, 191, 255, 0.8); /* Brillo más intenso al enfocar */
+}
+
+#filtroEstatusBusqueda {
+    flex: 1; /* Ocupa menos espacio que el input */
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 1em;
+    min-width: 150px; /* Ancho mínimo para el select de estatus */
+    background-color: rgba(255, 255, 255, 0.1); /* Fondo semi-transparente */
+    color: #F0F8FF; /* Color de texto claro */
+    border: 1px solid rgba(0, 191, 255, 0.5); /* Borde azul claro */
+    box-shadow: 0 0 5px rgba(0, 191, 255, 0.3); /* Sombra para el glow */
+}
+
+#filtroEstatusBusqueda option {
+    background-color: #001a4d; /* Fondo oscuro para las opciones */
+    color: #F0F8FF;
+}
+
+#filtroEstatusBusqueda:focus {
+    box-shadow: 0 0 10px rgba(0, 191, 255, 0.8); /* Brillo más intenso al enfocar */
+}
+
+.btn-search {
+    background-color: rgba(0, 150, 255, 0.8); /* Azul fluorescente */
+    color: white;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+    font-weight: bold;
+    transition: background-color 0.3s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 0 15px rgba(0, 191, 255, 0.5);
+}
+
+.btn-search:hover {
+    background-color: rgba(0, 191, 255, 0.9);
+    box-shadow: 0 0 20px rgba(0, 220, 255, 0.8);
+    transform: translateY(-2px);
+}
+
+/* --- ESTILOS DE LOS BOTONES FLOTANTES --- */
+.floating-buttons-container {
+    position: fixed; /* Fijo en la pantalla */
+    bottom: 30px; /* Distancia desde la parte inferior (ajustado para que el botón se sienta más flotante) */
+    right: 30px; /* Distancia desde la parte derecha (ajustado para que el botón se sienta más flotante) */
+    display: flex;
+    flex-direction: column; /* Apila los botones verticalmente */
+    gap: 15px; /* Espacio entre los botones */
+    z-index: 1000; /* Asegura que estén por encima de la mayoría del contenido, incluso modales */
+}
+
+.floating-button {
+    /* Base styles for the button */
+    border: none;
+    border-radius: 30px; /* More rounded, pill-like shape */
+    padding: 12px 20px; /* Initial padding, mostly for the icon */
+    font-size: 1.1em;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    white-space: nowrap; /* Prevents text from breaking lines */
+    transition: all 0.3s ease; /* Smooth transitions for all properties */
+    text-shadow: 0 0 5px rgba(0, 0, 0, 0.5); /* Shadow for text for better contrast */
+    color: #FFFFFF; /* Default text color to white for better visibility */
+
+    /* Initial state for icon-only display */
+    width: 54px; /* Adjust this width based on your icon size and padding */
+    justify-content: center; /* Center the icon when the text is hidden */
+    overflow: hidden; /* Crucial: Hides overflowing content (the span text) */
+}
+
+.floating-button i {
+    font-size: 1.5em; /* Size of the icon inside the button */
+    margin-right: 0; /* No margin initially, as text is hidden */
+    color: #E0FFFF; /* Bright blue-white for the icon */
+    text-shadow: 0 0 8px rgba(0, 191, 255, 0.7); /* Fluorescent glow for the icon */
+    transition: margin-right 0.3s ease; /* Smooth transition for icon margin */
+}
+
+.floating-button span {
+    opacity: 0; /* Hide the text by default */
+    width: 0; /* Collapse the width of the span so it doesn't take up space */
+    overflow: hidden; /* Ensure text is not visible when width is 0 */
+    transition: opacity 0.3s ease, width 0.3s ease; /* Smooth transition for text appearance */
+}
+
+/* --- Hover Effect for Floating Buttons --- */
+.floating-button:hover {
+    transform: translateY(-3px); /* "Lift" effect on hover */
+    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.5); /* Stronger shadow on hover */
+    width: 200px; /* Expand button width to reveal text (adjust as needed) */
+    justify-content: flex-start; /* Align icon and text to the start when expanded */
+}
+
+.floating-button:hover i {
+    margin-right: 10px; /* Add margin to the right of the icon on hover */
+}
+
+.floating-button:hover span {
+    opacity: 1; /* Show the text */
+    width: auto; /* Allow the text to take its natural width */
+}
+
+/* --- Specific Colors for Floating Buttons (Tron-style) --- */
+.floating-button.btn-add {
+    background-color: rgba(0, 150, 255, 0.8); /* Tron Blue for Add */
+    box-shadow: 0 0 15px rgba(0, 191, 255, 0.5); /* Blue fluorescent glow */
+}
+.floating-button.btn-add:hover {
+    background-color: rgba(0, 191, 255, 0.9); /* Brighter Tron Blue on hover */
+    box-shadow: 0 0 20px rgba(0, 220, 255, 0.8); /* More intense glow on hover */
+}
+
+.floating-button.btn-export {
+    background-color: rgba(0, 191, 160, 0.8); /* Teal/Cyan for Export */
+    box-shadow: 0 0 15px rgba(0, 255, 200, 0.5); /* Teal/Cyan fluorescent glow */
+}
+.floating-button.btn-export:hover {
+    background-color: rgba(0, 210, 180, 0.9); /* Brighter Teal/Cyan on hover */
+    box-shadow: 0 0 20px rgba(0, 255, 230, 0.8); /* More intense glow on hover */
+}
+
+.floating-button.btn-import {
+    background-color: rgba(122, 32, 196, 0.8); /* Tron Blue for Add */
+    box-shadow: 0 0 15px rgba(43, 6, 65, 0.5); /* Blue fluorescent glow */
+}
+.floating-button.btn-import:hover {
+    background-color: rgba(104, 5, 99, 0.9); /* Brighter Tron Blue on hover */
+    box-shadow: 0 0 20px rgba(118, 10, 114, 0.8); /* More intense glow on hover */
+}
+
+.floating-button.btn-back {
+    background-color: rgba(50, 50, 255, 0.7); /* Slightly darker Tron Blue for Back */
+    box-shadow: 0 0 10px rgba(50, 50, 255, 0.4); /* Blue fluorescent glow */
+}
+.floating-button.btn-back:hover {
+    background-color: rgba(80, 80, 255, 0.8); /* Brighter Tron Blue on hover */
+    box-shadow: 0 0 15px rgba(80, 80, 255, 0.6); /* More intense glow on hover */
+}
+
+footer {
+    margin-top: 40px;
+    padding: 20px;
+    background-color: #000033; /* Azul muy oscuro, casi negro */
+    color: #E0FFFF; /* Blanco azulado claro */
+    text-align: center;
+    font-size: 0.9em;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.3), 0 0 15px rgba(0, 191, 255, 0.4); /* Sombra y brillo Tron */
+    /* Asegura que el footer se quede al fondo */
+    flex-shrink: 0;
+}
+
+/* Animaciones */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* PAGINACION: Contenedor de controles de paginación */
+.pagination-controls {
+    display: flex; /* Usamos flexbox para alinear los elementos */
+    justify-content: center; /* Centra los elementos horizontalmente */
+    align-items: center; /* Centra los elementos verticalmente */
+    gap: 15px; /* Espacio entre los elementos de paginación */
+    margin-top: 30px;
+    padding: 15px 0;
+    background-color: rgba(255, 255, 255, 0.8);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    transition: background-color 0.3s ease;
+}
+
+/* PAGINACION: Estilos para el tema oscuro */
+body.tema-oscuro .pagination-controls {
+    background-color: rgba(68, 74, 80, 0.8);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* PAGINACION: Botones de paginación */
+.pagination-controls .btn {
+    background-color: #007bff;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+    min-width: 90px; /* Ancho mínimo para los botones */
+}
+
+.pagination-controls .btn:hover:not(:disabled) {
+    background-color: #0056b3;
+    transform: translateY(-2px);
+}
+
+.pagination-controls .btn:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* PAGINACION: Info de la página */
+#infoPaginaEscuelas {
+    font-size: 1.1em;
+    font-weight: bold;
+    color: #495057;
+}
+
+body.tema-oscuro #infoPaginaEscuelas {
+    color: #e9ecef;
+}
+
+/* PAGINACION: Mensaje de "No se encontraron resultados" */
+.no-results-message {
+    text-align: center;
+    color: #dc3545; /* Un color de advertencia o informativo */
+    margin-top: 25px;
+    font-size: 1.1em;
+    font-weight: bold;
+    padding: 15px;
+    background-color: rgba(255, 255, 255, 0.8);
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+body.tema-oscuro .no-results-message {
+    color: #f8d7da; /* Color más claro para tema oscuro */
+    background-color: rgba(108, 117, 125, 0.8);
+}
+
+.error-table-container {
+    max-height: 200px; /* Define la altura máxima del contenedor */
+    overflow-y: auto;  /* Habilita el scroll vertical cuando el contenido excede la altura */
+    text-align: left;
+    margin-top: 10px;
+}
+
+/* Estilos de la tabla */
+.error-table-container table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+/* Estilos de los encabezados de la tabla */
+.error-table-container th {
+    background-color: transparent; /* Fondo transparente para el encabezado */
+    color: #333; /* Color de texto para el encabezado */
+    padding: 8px;
+    border: 1px solid #ccc; /* Un borde más claro */
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+/* Estilos de las celdas de la tabla */
+.error-table-container td {
+    padding: 8px;
+    border: 1px solid #ccc; /* Un borde más claro */
+    word-break: break-word;
+}
+
+/* Estilo para las filas alternas para mejor legibilidad */
+.error-table-container tbody tr:nth-child(even) {
+    background-color: transparent;
+}
+.floating-actions-container {
+    position: fixed;
+    bottom: 25px;
+    right: 25px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column-reverse; 
+    gap: 4px; 
+}
+
+/* 2. Estilos base para todos los botones/etiquetas flotantes (Tooltip Container) */
+.floating-actions-container .btn-floating {
+    position: relative; /* Esencial para posicionar el tooltip relativo al botón */
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.8em;
+    transition: all 0.3s ease;
+    text-shadow: 0 0 5px rgba(0, 0, 0, 0.5); 
+    color: white; 
+    /* Asegura que el botón sea enfocable para usar :focus */
+    outline: none; 
+    margin: 0 !important;
+}
+
+.floating-actions-container .btn-floating:hover {
+    transform: scale(1.1);
+    filter: brightness(1.2);
+}
+
+/* 3. Estilo del Tooltip (La etiqueta de texto) */
+.floating-actions-container .btn-floating::before {
+    content: attr(data-tooltip); /* Usa el texto del atributo data-tooltip */
+    position: absolute;
+    right: 75px; /* Coloca el texto a la izquierda del botón (60px + 15px de margen) */
+    top: 50%;
+    transform: translateY(-50%);
+    
+    /* Estilos visuales del tooltip */
+    /* MODIFICADO: Fondo gris claro */
+    background: rgba(220, 220, 220, 0.95); /* Gris Claro */ 
+    color: #333; /* Texto oscuro para contraste */
+    padding: 6px 10px; /* Reducido para ajustarse a la letra más pequeña */
+    border-radius: 4px;
+    white-space: nowrap;
+    /* MODIFICADO: Letra más pequeña */
+    font-size: 0.8em; 
+    font-weight: 700;
+    pointer-events: none;
+    
+    /* Efecto de transición para mostrar/ocultar */
+    opacity: 0; 
+    visibility: hidden;
+    transition: opacity 0.3s, visibility 0.3s;
+}
+
+/* 4. Mostrar el Tooltip al hacer hover/click/foco (Sin cambios) */
+.floating-actions-container .btn-floating:hover::before,
+.floating-actions-container .btn-floating:focus::before {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* 4. Mostrar el Tooltip al hacer hover/click/foco */
+
+/* 🖱️ Hover (Opcional, pero mejora la UX) */
+.floating-actions-container .btn-floating:hover::before {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* 👆 Click o Foco (El requisito principal) */
+.floating-actions-container .btn-floating:focus::before {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* 5. Colores específicos y brillo Tron */
+/* [MANTEN LOS COLORES QUE TE DI EN LA RESPUESTA ANTERIOR A PARTIR DE AQUÍ] */
+
+/* 1. Botón de Descargar QR */
+#btnFlotanteDescargar {
+    background-color: rgba(50, 205, 50, 0.9);
+    box-shadow: 0 0 15px rgba(50, 205, 50, 0.7);
+}
+
+/* 2. Botón de Generar Código QR */
+#generateQrBtn {
+    background-color: rgba(0, 150, 255, 0.9);
+    box-shadow: 0 0 15px rgba(0, 191, 255, 0.7);
+}
+
+/* 3. Botón/Label de Seleccionar Archivo (btn-add-item) */
+#btnFlotanteSeleccionar {
+    background-color: rgba(255, 255, 0, 0.9);
+    color: #333;
+    box-shadow: 0 0 15px rgba(255, 255, 0, 0.7);
+}
+
+.floating-btn {
+    width: 60px; /* ✅ Ancho fijo del botón */
+    height: 60px; /* ✅ Alto fijo del botón */
+    border-radius: 50%; /* ✅ Botón completamente redondo */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8em; /* ✅ Tamaño grande del icono para que resalte */
+    cursor: pointer;
+    border: 2px solid;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); /* Sombra para levantamiento */
+    color: #FFFFFF; /* Color del icono por defecto (blanco) */
+    text-shadow: 0 0 5px rgba(0,0,0,0.4); /* Sombra para el icono */
+}
+
+/* ⬅️ Botón Volver */
+.floating-btn.back-btn {
+    color: #FFFFFF;
+    background-color: rgba(65, 105, 225, 0.8); /* Azul Real con transparencia */
+    border-color: #4169E1;
+    box-shadow: 0 0 10px rgba(65, 105, 225, 0.6);
+}
+
+.floating-btn.back-btn:hover {
+    background-color: RoyalBlue;
+    transform: scale(1.1);
+    box-shadow: 0 0 15px RoyalBlue;
+}
+
+/* 💾 Botón Exportar (Excel) */
+.floating-btn.export-btn {
+    color: #FFFFFF;
+    background-color: rgba(34, 139, 34, 0.8); /* Verde Bosque con transparencia */
+    border-color: #228B22;
+    box-shadow: 0 0 10px rgba(34, 139, 34, 0.6);
+}
+
+.floating-btn.export-btn:hover {
+    background-color: ForestGreen;
+    transform: scale(1.1);
+    box-shadow: 0 0 15px ForestGreen;
+}
+
+/* 4. Botón de Capturar Foto (btn-save) */
+#captureResidentePhoto {
+    background-color: rgba(255, 69, 0, 0.9);
+    box-shadow: 0 0 15px rgba(255, 69, 0, 0.7);
+}
+
+/* 5. Botón de Iniciar Cámara (Nuevo flotante) */
+#startResidenteCamera {
+    background-color: rgba(148, 0, 211, 0.9);
+    box-shadow: 0 0 15px rgba(148, 0, 211, 0.7);
+}
+
+#qrInput {
+    color: #000000; /* Define el color del texto como negro puro */
+    font-weight: bold; /* Define el grosor de la fuente como negrita */
+}
+
+/* Nota: Si el selector de ID no funciona debido a otros estilos de Tailwind o 
+   clases de utilidad (como 'input-text'), puedes usar el selector de clase
+   o agregar !important como último recurso: */
+
+/* Opción alternativa con más fuerza, si es necesario: */
+.input-text {
+    color: black !important;
+    font-weight: bold !important;
+}
+
+.btn-primary, 
+.btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 20px;
+    border: 2px solid;
+    border-radius: 5px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
+}
+
+/* ⭐️ ESTILO PRIMARIO (Para Generar Reporte) ⭐️ */
+.btn-primary {
+    color: #000000; /* Texto oscuro, para buen contraste */
+    background-color: #00FFFF; /* Color cian fluorescente */
+    border-color: #00FFFF; 
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.7);
+}
+
+.btn-primary:hover {
+    background-color: #00E5E5;
+    box-shadow: 0 0 20px rgba(0, 255, 255, 1);
+    transform: translateY(-2px);
+}
+
+/* ⭐️ ESTILO SECUNDARIO (Para Paginación) ⭐️ */
+.btn-secondary {
+    color: #E0FFFF; /* Texto blanco azulado */
+    background-color: rgba(0, 0, 50, 0.5); /* Fondo oscuro semi-transparente */
+    border-color: #00BFFF; /* Borde azul claro */
+    box-shadow: 0 0 10px rgba(0, 191, 255, 0.4);
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background-color: rgba(0, 0, 80, 0.7);
+    box-shadow: 0 0 15px rgba(0, 191, 255, 0.8);
+    transform: translateY(-2px);
+}
+
+.btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+
+#tablaReporteVisitas {
+                /* Asegura que la tabla no se comprima más allá de un ancho mínimo legible */
+                min-width: 600px; 
+                width: 100%;
+                border-collapse: collapse;
+}
+
+#tablaReporteVisitas th, 
+#tablaReporteVisitas td {
+    text-align: center !important;
+    /* Padding más compacto para móvil (8px vertical, 5px horizontal) */
+    padding: 8px 5px; 
+    border: 1px solid #ddd; 
+    white-space: nowrap; /* Evita saltos de línea innecesarios en números */
+}
+
+/* Estilo específico para la columna del Residente (Texto) */
+#tablaReporteVisitas tbody tr td:first-child,
+#tablaReporteVisitas thead tr th:first-child {
+    text-align: left !important; /* Alineamos el nombre a la izquierda para mejor lectura */
+    padding: 8px 10px;
+    /* Permite que el nombre se corte si es muy largo, para evitar el desbordamiento total */
+    white-space: normal; 
+    width: 40%; /* Le damos un porcentaje fijo de ancho */
+}
+
+/* Ajuste para la columna de Totales (Footer) */
+#reporteTotales td:first-child {
+    text-align: right !important; /* Mantiene "TOTALES:" alineado a la derecha */
+    padding-right: 20px;
+    width: auto; /* Ancho automático */
+}
+/* Media Queries para Responsividad */
+@media (max-width: 768px) {
+    .card-producto {
+        flex: 1 1 calc(48% - 20px); /* 2 tarjetas por fila (ajusta el 48% y el 20px según tu gap) */
+        max-width: 400px; /* Un poco más anchas en tabletas */
+    }
+
+    .card-header .card-actions-start {
+        gap: 3px; /* Reducir espacio entre iconos en pantallas medianas */
+        margin-right: 10px;
+    }
+
+    .card-actions-start .btn-edit,
+    .card-actions-start .btn-delete {
+        width: 30px; /* Reducir ligeramente el tamaño del botón */
+        height: 30px;
+        margin: 0 3px; /* Menor espacio entre ellos */
+    }
+
+    .card-actions-start .btn-edit {
+    background-color: rgba(255, 165, 0, 0.7); /* Naranja */
+    color: #FFFFFF;
+    box-shadow: 0 0 10px rgba(255, 165, 0, 0.4);
+    }
+    .card-actions-start .btn-edit:hover {
+        background-color: rgba(255, 180, 0, 0.8);
+        box-shadow: 0 0 15px rgba(255, 180, 0, 0.6);
+        transform: translateY(-2px);
+    }
+
+    .card-actions-start .btn-delete {
+        background-color: rgba(255, 0, 0, 0.7); /* Rojo */
+        color: #FFFFFF;
+        box-shadow: 0 0 10px rgba(255, 0, 0, 0.4);
+    }
+    .card-actions-start .btn-delete:hover {
+        background-color: rgba(255, 30, 30, 0.8);
+        box-shadow: 0 0 15px rgba(255, 30, 30, 0.6);
+        transform: translateY(-2px);
+    }
+
+    .card-actions-start .btn-edit i,
+    .card-actions-start .btn-delete i {
+        font-size: 0.9em; /* Ajustar el tamaño del icono para que se vea bien en el botón más pequeño */
+        /* O un tamaño fijo como 14px */
+    }
+
+    .card-estatus {
+        font-size: 1em; /* Ligeramente más pequeño para pantallas medianas */
+        padding: 2px 6px; /* Ajustar padding */
+    }
+
+        /* Alinear items horizontalmente, pero permitir que se envuelvan */
+    .specialty-input-group {
+        flex-wrap: wrap; /* Permitir que los elementos se envuelvan */
+        gap: 8px; /* Espacio ligeramente reducido entre elementos */
+        margin-bottom: 12px; /* Ajuste del margen inferior */
+    }
+
+    /* Reducir min-width para los inputs de texto si es necesario */
+    .specialty-input-group input[type="text"] {
+        min-width: 120px; /* Un poco más pequeño */
+    }
+
+    /* Reducir min-width para el select si es necesario */
+    .specialty-input-group select {
+        min-width: 100px; /* Un poco más pequeño */
+    }
+
+    /* Ajustar padding o font-size si los inputs se ven muy grandes */
+    .specialty-input-group input[type="text"],
+    .specialty-input-group select {
+        padding: 8px; /* Menor padding */
+        font-size: 0.95em; /* Ligeramente más pequeño */
+    }
+
+    .specialty-input-group .btn-remove-specialty {
+        padding: 6px 10px; /* Botón más pequeño */
+        font-size: 0.85em;
+    }
+
+    #contenedorTarjetas {
+        /* Reducir la altura máxima para que el scroll aparezca antes en tablets */
+        max-height: 450px; /* <--- Altura máxima ajustada para tablets/medianas */
+        padding: 15px; /* Ajustar padding */
+        gap: 15px; /* Ajustar gap */
+        justify-content: center;
+    }
+
+}
+
+@media (max-width: 480px) {
+    header {
+        flex-direction: column; /* Apila el logo/título y el botón de ajustes */
+        padding: 10px;
+        align-items: flex-start; /* Alinea los elementos a la izquierda */
+    }
+
+    .logo-title-container {
+        padding: 5px 10px;
+        margin-bottom: 10px;
+        width: 100%; /* Asegura que ocupe todo el ancho */
+        justify-content: center; /* Centra el logo y el título */
+    }
+
+    .logo-title-container h1 {
+        font-size: 1.5em; /* Reduce el tamaño del título */
+        margin-left: 10px;
+    }
+
+    .logo-title-container .header-icon {
+        width: 45px; /* Reduce el tamaño del logo */
+        height: 45px;
+    }
+
+    .settings-and-timer-container {
+        position: static; /* Quita el posicionamiento absoluto para que fluya con el contenido */
+        transform: none; /* Elimina la transformación */
+        width: 100%;
+        text-align: center;
+        margin-top: 10px;
+    }
+
+    .settings-icon {
+        font-size: 2em; /* Ajusta el tamaño del icono de ajustes */
+    }
+
+    #timer-value {
+        font-size: 0.8em; /* Reduce el tamaño del temporizador */
+    }
+
+    .main-container {
+        padding: 15px;
+        margin: 15px auto;
+    }
+
+    .modalCuztomizacion-content {
+        width: 95%; /* Un poco más de ancho en pantallas muy pequeñas */
+        max-height: 90vh; /* Permite que el modal sea más alto si es necesario */
+        padding: 15px;
+    }
+
+    .close-button {
+        font-size: 30px; /* Reduce el tamaño del botón de cerrar */
+        top: 5px;
+        right: 10px;
+    }
+
+    .image-gallery {
+        flex-direction: column; /* Apila las imágenes verticalmente */
+        align-items: center; /* Centra las imágenes apiladas */
+    }
+
+    .modalCuztomizacion-content img.image-thumbnail {
+        width: 90%; /* Las miniaturas ocupan casi todo el ancho disponible */
+        height: auto; /* Altura automática para mantener la proporción */
+        max-width: 150px; /* Un máximo para que no sean enormes */
+    }
+
+    .controles-busqueda {
+        flex-direction: column; /* Apila los controles de búsqueda */
+        gap: 10px;
+    }
+
+    #inputBusqueda,
+    #filtroEstatusBusqueda {
+        width: 100%; /* Ocupan todo el ancho disponible */
+        min-width: unset; /* Reinicia el min-width */
+    }
+
+    .btn-search {
+        width: 100%; /* Botón de búsqueda ocupa todo el ancho */
+    }
+    
+    /* Adaptación de las tarjetas para móviles */
+    .contenedor-resultados-busqueda {
+        gap: 15px; /* Reduce un poco el gap en móviles */
+        padding: 10px; /* Reduce el padding del contenedor */
+    }
+
+    .card-producto {
+        flex: 1 1 100%; /* 1 tarjeta por fila */
+        max-width: 100%; /* Ocupa todo el ancho disponible */
+        padding: 15px; /* Ajusta el padding de la tarjeta */
+    }
+
+    .card-header {
+        flex-direction: column; /* Apila el título y el estatus */
+        align-items: flex-start; /* Alinea a la izquierda */
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+    }
+
+    .card-header .card-actions-start {
+        gap: 2px; /* Reducir espacio entre iconos en pantallas pequeñas */
+        margin-right: 5px;
+    }
+
+    .card-actions-start .btn-edit,
+    .card-actions-start .btn-delete {
+        width: 30px; /* Reducir ligeramente el tamaño del botón */
+        height: 30px;
+        margin: 0 3px; /* Menor espacio entre ellos */
+    }
+
+    .card-actions-start .btn-edit {
+    background-color: rgba(255, 165, 0, 0.7); /* Naranja */
+    color: #FFFFFF;
+    box-shadow: 0 0 10px rgba(255, 165, 0, 0.4);
+    }
+    .card-actions-start .btn-edit:hover {
+        background-color: rgba(255, 180, 0, 0.8);
+        box-shadow: 0 0 15px rgba(255, 180, 0, 0.6);
+        transform: translateY(-2px);
+    }
+
+    .card-actions-start .btn-delete {
+        background-color: rgba(255, 0, 0, 0.7); /* Rojo */
+        color: #FFFFFF;
+        box-shadow: 0 0 10px rgba(255, 0, 0, 0.4);
+    }
+    .card-actions-start .btn-delete:hover {
+        background-color: rgba(255, 30, 30, 0.8);
+        box-shadow: 0 0 15px rgba(255, 30, 30, 0.6);
+        transform: translateY(-2px);
+    }
+
+    .card-header h3 {
+        font-size: 1.1em; /* Reduce el tamaño del título */
+        margin-bottom: 5px; /* Espacio entre título y estatus */
+    }
+
+    .card-estatus {
+        font-size: 1em; /* Reduce el tamaño del estatus */
+        padding: 2px 6px;
+    }
+
+    .card-actions {
+        flex-direction: column; /* Apila los botones de acción */
+        gap: 8px; /* Espacio entre botones apilados */
+    }
+
+    .card-actions .btn-edit,
+    .card-actions .btn-delete {
+        width: 28px; /* Hacer el botón aún más pequeño */
+        height: 28px;
+        margin: 0 2px; /* Espacio mínimo */
+    }
+
+    .card-actions .btn-edit i,
+    .card-actions .btn-delete i {
+        font-size: 0.8em; /* Ajustar el tamaño del icono para el botón más pequeño */
+        /* O un tamaño fijo como 12px */
+    }
+
+        .specialty-input-group {
+        flex-direction: column; /* Apila los elementos verticalmente */
+        align-items: stretch; /* Estira los elementos para ocupar todo el ancho */
+        gap: 0; /* Elimina el gap horizontal cuando se apilan */
+        margin-bottom: 15px; /* Reajustar espacio entre grupos */
+    }
+
+    .specialty-input-group input[type="text"],
+    .specialty-input-group select,
+    .specialty-input-group .btn-remove-specialty {
+        width: 100%; /* Ocupa todo el ancho disponible */
+        margin-bottom: 8px; /* Espacio entre los elementos apilados */
+        margin-right: 0; /* Elimina el margen derecho si lo había */
+    }
+
+    /* Quitar margen inferior del último elemento apilado si no se necesita */
+    .specialty-input-group .btn-remove-specialty:last-child {
+        margin-bottom: 0;
+    }
+
+    /* Asegurar que el padding y font-size sigan siendo legibles */
+    .specialty-input-group input[type="text"],
+    .specialty-input-group select {
+        padding: 10px; /* Volver a un padding más generoso si hay más espacio vertical */
+        font-size: 1em; /* Tamaño de fuente normal */
+    }
+
+    .specialty-input-group .btn-remove-specialty {
+        padding: 10px 12px; /* Botón a un tamaño más estándar */
+        font-size: 1em;
+    }
+
+    #contenedorTarjetas {
+        /* Reducir aún más la altura máxima para móviles */
+        max-height: 350px; /* <--- Altura máxima ajustada para móviles */
+        padding: 10px; /* Ajustar padding */
+        gap: 10px; /* Ajustar gap */
+
+        /* Si quieres que en móvil las tarjetas se apilen una debajo de la otra sin cuadrícula */
+        grid-template-columns: 1fr; /* Una columna para que las tarjetas ocupen todo el ancho */
+        justify-content: center;
+    }
+
+}
+
+@media (max-width: 600px) {
+    
+    /* Ajustes Globales de Contenedor */
+    .main-container {
+        padding: 10px; /* Reducir el padding general */
+        margin: 10px auto; /* Reducir márgenes */
+    }
+
+    /* Ajustes de Títulos y Encabezado */
+    .contenedor {
+        height: auto; /* Dejar que la altura se ajuste al contenido */
+        padding: 10px 0;
+    }
+    
+    #tituloPrincipal {
+        font-size: 1.5em; /* Título principal más pequeño */
+    }
+    
+    .contenedor p {
+        font-size: 0.8em;
+    }
+
+    .settings-and-timer-container {
+        position: static; /* Quitar la posición absoluta para que fluya en el header */
+        transform: none;
+        margin-top: 10px;
+        flex-direction: row; /* Colocar el ícono y el timer en línea para ahorrar espacio */
+        justify-content: center;
+        gap: 15px;
+    }
+    
+    .settings-icon {
+        font-size: 1.8em; /* Icono más pequeño */
+    }
+
+    /* Formulario y Botones */
+    .crud-form-container {
+        padding: 10px;
+    }
+
+    .form-group label {
+        font-size: 0.9em;
+    }
+
+    /* Asegurar que los inputs ocupen todo el ancho y sus paddings sean consistentes */
+    .form-group input, 
+    .form-group select, 
+    .form-group textarea {
+        width: 100%; 
+        padding: 8px;
+    }
+
+    /* Grupos de Precios (Clave: hacer que los inputs de precio/unidad/tiempo se apilen) */
+    .price-input-group {
+        flex-direction: column; /* Apilar los elementos del grupo de precios */
+        gap: 5px;
+    }
+
+    .price-input-group input,
+    .price-input-group select {
+        width: 100%; /* Asegurar que ocupen todo el ancho al apilarse */
+        min-width: unset; /* Anular el min-width */
+    }
+    
+    .price-input-group .btn-remove-price {
+        align-self: flex-end; /* Mover el botón de borrar a la derecha */
+    }
+
+    /* Botones de acción del formulario */
+    .form-actions {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .btn-save, .btn-cancel, .btn-add-item {
+        width: 100%; /* Hacer que los botones ocupen todo el ancho */
+        margin-right: 0; /* Eliminar el margen extra entre ellos */
+    }
+
+    /* Controles de Foto/Cámara */
+    .photo-controls {
+        flex-direction: column;
+    }
+    .photo-controls button, 
+    .photo-controls label {
+        width: 100%;
+    }
+    
+    /* Botones de Descarga/Compartir */
+    .form-actions:last-child { /* Contenedor de WhatsApp y Descargar */
+        flex-direction: column;
+    }
+    .form-actions:last-child button {
+        width: 100%;
+        margin: 5px 0;
+    }
+
+    /* Modal de Personalización */
+    .modalCuztomizacion-content {
+        max-width: 95%;
+        padding: 10px;
+        /* Limitar la altura del contenido interno para que quepa en la pantalla del móvil */
+        max-height: 90vh; /* Permite que ocupe casi toda la altura visible */
+    }
+
+    .image-gallery {
+        justify-content: space-around; /* Distribuir uniformemente las miniaturas */
+        padding: 5px;
+    }
+
+    .modalCuztomizacion-content .image-thumbnail {
+        width: 100px; /* Miniaturas un poco más pequeñas */
+        height: 70px;
+    }
+
+.floating-actions-container {
+        bottom: 15px; 
+        right: 15px; 
+        gap: 4px;
+    }
+    
+    .floating-actions-container .btn-floating {
+        width: 50px; 
+        height: 50px;
+        font-size: 1.5em;
+    }
+
+    /* Ocultar tooltips en móviles para ahorrar espacio (Opcional) */
+    .floating-actions-container .btn-floating::before {
+        content: none;
+    }
+}
+
+/* Para tablets (601px a 1024px) */
+@media (min-width: 601px) and (max-width: 1024px) {
+    .main-container {
+        width: 90%;
+    }
+    
+    .crud-form-container {
+        max-width: 80%; /* Un poco más de ancho en tablets */
+    }
+    
+    /* Permite que los elementos del grupo de precios fluyan en una sola línea si hay espacio */
+    .price-input-group {
+        flex-wrap: wrap; /* Ya estaba, pero lo reconfirmamos */
+        justify-content: space-between;
+    }
+    
+    .price-input-group input,
+    .price-input-group select {
+        flex: 1 1 calc(33% - 10px);
+    }
+    
+    .photo-controls {
+        flex-direction: row; /* Volver a la disposición horizontal para tablets */
+    }
+}
