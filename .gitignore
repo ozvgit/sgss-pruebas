@@ -67,3 +67,5 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+# Archivo Ejecutable Grande (Más de 100MB, debe ignorarse)
+firebase-tools-instant-win (ver 14.0.8).exe
