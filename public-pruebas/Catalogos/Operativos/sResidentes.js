@@ -2,18 +2,11 @@
 // 1. Importaciones de Firebase y configuración
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
-import { getDatabase, ref, onValue, get, child, set, remove } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js'; // 🚨 AGREGADO 'remove'
+import { getDatabase, ref, onValue, get, child, set, remove, onDisconnect } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js'; // 🚨 AGREGADO 'remove' y 'onDisconnect'
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-functions.js';
 
 import { firebaseConfig } from '../../scripts/sConfig.js';
-// 2. Importaciones de utilidades
-import {
-    obtenerIdSesion,
-    manejarSesionCerrada,
-    iniciarTemporizador,
-    actualizarActividadUsuario,
-    desloguearUsuario
-} from '../../scripts/sesionManager.js';
+import { sessionManager } from '../../scripts/sesionManager.js';
 
 import {
     reiniciarPaginacionPorTipo,
@@ -30,18 +23,26 @@ let uidCreadorActual = null;
 let idEditando = null;
 let _todosLosOriginales = [];
 let _FiltradosActuales = [];
+let _zonaAdministrativaId = null;
+
 let _FiltradosParaExportar = [];
 const TIPO_PAGINACION = 'residentes';
+let _zonasHabitacionalesDisponibles = []; // Almacena las zonas para el selector
+let _zonaHabitacionalSeleccionadaId = null; // ID de la zona seleccionada por el admin/mantto
+let _zonaHabitacionalSeleccionadaClave = null;
+let _zonaHabitacionalSeleccionadaNombre = null;
+let _rolUsuarioActual = null; // Almacenará el rol principal del usuario
 
 export let ESTATUS_CATALOGO_MAP_ID_TO_DESC = {};
 export let ESTATUS_CATALOGO_MAP_DESC_TO_ID = {};
 export let estatusDisponiblesCatalogo = [];
 // 🚨 MODIFICADO: Agregado 'email' a la lista de encabezados requeridos
-const ENCABEZADOS_REQUERIDOS_ = ['clave', 'nombre', 'residencia', 'email', 'estatus'];
+const ENCABEZADOS_REQUERIDOS_ = ['clave', 'nombre', 'residencia', 'email', 'estatus', 'acción'];
 let estatusLoadingPromise = null;
 
 // 4. Referencias al DOM
 const tituloPrincipalElement = document.getElementById('tituloPrincipal');
+const nombreZonaTitulo = document.getElementById('nombreZonaTitulo'); // Elemento para mostrar el nombre de la zona
 const timerDisplay = document.getElementById('timer-value');
 const seccionCrud = document.getElementById('seccion-crud');
 const contenedorFormulario = document.getElementById('contenedorFormulario');
@@ -52,6 +53,7 @@ const claveInput = document.getElementById('clave');
 const nombreInput = document.getElementById('nombre');
 const residenciaInput = document.getElementById('residencia');
 const emailInput = document.getElementById('email'); // 🚨 NUEVO: Referencia al input de email
+const qrsPermitidosInput = document.getElementById('qrsPermitidos');
 const estatuselect = document.getElementById('estatus');
 const btnGuardar = document.getElementById('btnGuardar');
 const btnCancelarFormulario = document.getElementById('btnCancelarFormulario');
@@ -66,6 +68,8 @@ const infoPagina = document.getElementById('infoPaginaLogs');
 const botonPaginaSiguiente = document.getElementById('nextPageBtn');
 let floatingButtonsContainer = document.querySelector('.floating-buttons-container');
 let btnVolver = document.getElementById('btnVolver');
+const btnVolverTexto = document.getElementById('btnVolverTexto'); // Span para el texto del botón "Volver"
+const btnCerrarSesion = document.getElementById('btnCerrarSesion'); // Botón para "Cerrar Sesión"
 const btnAgregar = document.getElementById('btnAgregar');
 const btnExportarExcel = document.getElementById('btnExportarExcel');
 const btnCargaMasiva = document.getElementById('btnCargaMasiva');
@@ -84,50 +88,6 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const CLOUD_FUNCTION_URL = 'https://us-central1-sgss-corporativo1616.cloudfunctions.net/crudResidentes';
 const CLOUD_FUNCTION_CARGA_URL = 'https://us-central1-sgss-corporativo1616.cloudfunctions.net/procesarCargaMasiva';
 
-// 7. Funciones de Carga y Renderizado (sin cambios relevantes en esta sección)
-function obtenerPreferenciasActuales() {
-    try {
-        const preferenciasGuardadas = localStorage.getItem('interfazPreferencias');
-        if (preferenciasGuardadas) {
-            return { ...getDefaultPreferences(), ...JSON.parse(preferenciasGuardadas) };
-        }
-    } catch (error) {
-        console.error('Error al cargar preferencias de interfaz:', error);
-    }
-    return getDefaultPreferences();
-}
-function getDefaultPreferences() {
-    return {
-        temaOscuro: false,
-        tamanoFuente: 'medium',
-        mostrarNotificaciones: true,
-        fondoImagenUrl: 'https://firebasestorage.googleapis.com/v0/b/graduaciones-maxxicolor.firebasestorage.app/o/imagenesEmpresa%2Ffondo1.jpg?alt=media&token=a6a755c4-d4f3-4180-827c-b31bea8d20d7',
-        logoTitleContainerColor: 'transparent'
-    };
-}
-function aplicarPreferencias(preferencias) {
-    const body = document.body;
-    const tituloPrincipalElement = document.getElementById('tituloPrincipal');
-    if (preferencias.temaOscuro) {
-        body.classList.add('tema-oscuro');
-    } else {
-        body.classList.remove('tema-oscuro');
-    }
-    body.classList.remove('fuente-small', 'fuente-medium', 'fuente-large');
-    body.classList.add(`fuente-${preferencias.tamanoFuente}`);
-    if (preferencias.fondoImagenUrl) {
-        body.style.backgroundImage = `url('${preferencias.fondoImagenUrl}')`;
-        body.style.backgroundSize = 'cover';
-        body.style.backgroundRepeat = 'no-repeat';
-        body.style.backgroundPosition = 'center center';
-        body.style.backgroundAttachment = 'fixed';
-    } else {
-        body.style.backgroundImage = 'none';
-    }
-    if (tituloPrincipalElement) {
-        tituloPrincipalElement.style.backgroundColor = preferencias.logoTitleContainerColor || 'transparent';
-    }
-}
 async function cargarEstatusCatalogo() {
     if (estatusLoadingPromise) {
         return estatusLoadingPromise;
@@ -174,34 +134,45 @@ function llenarFiltrosEstatus() {
 async function cargarCatalogo(reiniciarPaginacionYFiltros = false) {
     mostrarMensajeCarga(true);
     mostrarMensajeSin(false);
+
     try {
         await cargarEstatusCatalogo();
     } catch (error) {
         mostrarMensajeCarga(false);
         return;
     }
+
     if (reiniciarPaginacionYFiltros || !_todosLosOriginales || _todosLosOriginales.length === 0) {
         try {
-            const residentesRef = ref(database, 'sgss/residentes');
-            const snapshot = await get(residentesRef);
-            _todosLosOriginales = [];
-            if (snapshot.exists()) {
-                snapshot.forEach(childSnapshot => {
-                    _todosLosOriginales.push({
-                        id: childSnapshot.key,
-                        ...childSnapshot.val()
-                    });
-                });
+            // =======================================================
+            // 🟢 MODIFICACIÓN: Cargar Residentes Filtrados por Zona 
+            //    (Se llama a la Cloud Function 'crudResidentes' con la acción 'listar')
+            // =======================================================
+            console.log("Iniciando carga de residentes filtrada por zona...");
+            
+            // La función llamarApi agregará el token de Auth y la acción 'listar' al payload.
+            const resultCloud = await llamarApi('listar', {}); 
+
+            if (resultCloud.success) {
+                // La Cloud Function devuelve el array de residentes filtrado en la propiedad 'data'
+                _todosLosOriginales = resultCloud.data || [];
+                console.log(`Residentes cargados: ${_todosLosOriginales.length}`);
             } else {
-                _todosLosOriginales = [];
-                console.log("No se encontraron residentes en la DB.");
+                // Manejo de errores de negocio devueltos por la Cloud Function (p.ej., admin sin zona)
+                throw new Error(resultCloud.message || 'Error desconocido al listar residentes.');
             }
+            // =======================================================
         } catch (error) {
-            console.error("Error al cargar residentes desde Firebase:", error);
-            Swal.fire('Error', 'No se pudieron cargar los residentes.', 'error');
+            console.error("Error al cargar residentes:", error);
+            // Mostrar al usuario el mensaje de error que viene de la Cloud Function
+            Swal.fire('Error', `No se pudieron cargar los residentes: ${error.message}`, 'error');
             _todosLosOriginales = [];
+            mostrarMensajeCarga(false);
+            return;
         }
     }
+    
+    // --- Lógica de Filtrado y Paginación (Sin Cambios) ---
     _todosLosOriginales.sort((a, b) => a.clave.localeCompare(b.clave));
     _FiltradosActuales = aplicarFiltros(_todosLosOriginales);
     _FiltradosParaExportar = [..._FiltradosActuales];
@@ -210,6 +181,8 @@ async function cargarCatalogo(reiniciarPaginacionYFiltros = false) {
     }
     const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual: currentP, totalPaginas: totalP } =
         obtenerPaginaDeDatos(TIPO_PAGINACION, _FiltradosActuales);
+        
+    // --- Renderizado (Sin Cambios) ---
     if (items.length === 0) {
         renderizarTarjetas(items);
         renderPagination(totalP, currentP, hayPaginaAnterior, hayPaginaSiguiente);
@@ -221,6 +194,7 @@ async function cargarCatalogo(reiniciarPaginacionYFiltros = false) {
     renderPagination(totalP, currentP, hayPaginaAnterior, hayPaginaSiguiente);
     mostrarMensajeCarga(false);
 }
+
 function aplicarFiltros(residentes) {
     let filtrados = [...residentes];
     const textoBusqueda = inputBusqueda.value.toLowerCase();
@@ -274,7 +248,9 @@ function renderizarTarjetas(residentes) {
             </div>
             <div class="card-body">
                 <p style="margin: 0;"><strong>Residencia:</strong> <span>${residente.residencia}</span></p>
-                <p style="margin: 0;"><strong>Email:</strong> <span>${residente.email || 'N/A'}</span></p> <p style="margin: 0;"><strong>Estatus:</strong> <span class="card-estatus ${claseEstatus}">${descripcionEstatus}</span></p>
+                <p style="margin: 0;"><strong>Email:</strong> <span>${residente.email || 'N/A'}</span></p>
+                <p style="margin: 0;"><strong>QRs:</strong> <span>${residente.qrs_permitidos || 5}</span></p>
+                <p style="margin: 0;"><strong>Estatus:</strong> <span class="card-estatus ${claseEstatus}">${descripcionEstatus}</span></p>
             </div>
         `;
         contenedorTarjetas.appendChild(card);
@@ -353,6 +329,7 @@ function mostrarFormulario(residente = null) {
         nombreInput.value = residente.nombre;
         residenciaInput.value = residente.residencia;
         emailInput.value = residente.email || ''; // 🚨 CARGA: Cargar el email
+        if (qrsPermitidosInput) qrsPermitidosInput.value = residente.qrs_permitidos || 5;
         estatuselect.value = residente.id_estatus;
         claveInput.readOnly = true;
         claveInput.style.backgroundColor = '#FFFACD';
@@ -364,6 +341,7 @@ function mostrarFormulario(residente = null) {
         const idActivo = ESTATUS_CATALOGO_MAP_DESC_TO_ID['activo'];
         if (idActivo) {
             estatuselect.value = idActivo;
+            if (qrsPermitidosInput) qrsPermitidosInput.value = 5;
         }
     }
 }
@@ -394,7 +372,23 @@ async function llamarApi(action, payload = {}) {
         if (!user) {
             throw new Error("No se encontró usuario autenticado. Por favor, inicie sesión nuevamente.");
         }
-        
+        const functions = getFunctions();
+        const callables = ['getAdminZone']; // Lista de acciones que son https.onCall
+
+        if (callables.includes(action)) {
+            console.log(`Llamando a Cloud Function (https.onCall): ${action}`);
+            
+            // Si es una función https.onCall, usamos el SDK de Firebase
+            const callable = httpsCallable(functions, action);
+            
+            // La Cloud Function maneja el token de autenticación internamente.
+            // Simplemente enviamos el payload.
+            const response = await callable(payload); 
+            
+            // El resultado de https.onCall está en response.data
+            return response.data;
+        }
+
         // 2. Obtención del Token de Autorización
         const idToken = await user.getIdToken();
         
@@ -468,11 +462,21 @@ async function guardar(event) {
         await mostrarAlerta({ title: 'Error', html: 'No se ha detectado el usuario. Por favor, inicie sesión nuevamente.', icon: 'error' });
         return;
     }
-    const clave = claveInput.value.trim().toUpperCase();
+    const clave = claveInput.value.trim();
     const nombre = nombreInput.value.trim();
     const residencia = residenciaInput.value.trim();
     const email = emailInput.value.trim(); // 🚨 NUEVO: Obtener el valor del email
     const id_estatus = estatuselect.value;
+    let qrs_permitidos = 5;
+
+    if (qrsPermitidosInput) {
+        const val = parseInt(qrsPermitidosInput.value.trim(), 10);
+        if (isNaN(val) || val < 1 || val > 20) {
+            await mostrarAlerta({ title: 'Error', html: 'La cantidad de QRs permitidos debe ser entre 1 y 20.', icon: 'error' });
+            return;
+        }
+        qrs_permitidos = val;
+    }
 
     // 🚨 VALIDACIÓN: Asegurar que todos los campos obligatorios estén completos
     if (!clave || !nombre || !residencia || !id_estatus || !email) {
@@ -486,14 +490,22 @@ async function guardar(event) {
         return;
     }
 
-    // 🚨 DATOS: Incluir el email en el payload
+    // Si el usuario es admin/mantto, debe haber seleccionado una zona.
+    if ((_rolUsuarioActual === 'admin' || _rolUsuarioActual === 'mantto') && !_zonaHabitacionalSeleccionadaId) {
+        await mostrarAlerta({ title: 'Zona no seleccionada', html: 'Debe seleccionar una zona habitacional para poder guardar.', icon: 'error' });
+        return;
+    }
+
     const datos = {
         clave,
         nombre,
         residencia,
         email, 
+        qrs_permitidos,
         id_estatus,
-        id: idEditando || null
+        id: idEditando || null,
+        // Añadimos la zona seleccionada si el rol es admin/mantto. La CF lo usará.
+        zona_habitacional_id: (_rolUsuarioActual === 'admin' || _rolUsuarioActual === 'mantto') ? _zonaHabitacionalSeleccionadaId : undefined
     };
     try {
         const result = await llamarApi('guardar', { data: datos, id: idEditando || null });
@@ -503,7 +515,7 @@ async function guardar(event) {
             await mostrarAlerta({ title: 'Error', html: result.message, icon: 'error' });
         }
         ocultarFormulario();
-        cargarCatalogo(true);
+        await cargarCatalogo(true);
     } catch (error) {
         console.error("Error al guardar residente:", error);
         await mostrarAlerta({ title: 'Error', html: `Hubo un problema al guardar el residente: ${error.message}`, icon: 'error' });
@@ -543,7 +555,7 @@ async function eliminar(id) {
             } else {
                 await mostrarAlerta({ title: 'Error', html: resultCloud.message, icon: 'error' });
             }
-            cargarCatalogo(true);
+            await cargarCatalogo(true);
         } catch (error) {
             console.error("Error al eliminar residente:", error);
             await mostrarAlerta({ title: 'Error', html: `Hubo un problema al eliminar el residente: ${error.message}`, icon: 'error' });
@@ -555,6 +567,7 @@ async function eliminar(id) {
  * Gestiona todo el proceso de carga masiva: lectura local, validación,
  * subida a Storage, llamada a Cloud Function y reporte de resultados.
  */
+/*
 async function procesarCargaMasiva(event) {
     const file = event.target.files[0];
     const fileInput = event.target;
@@ -609,13 +622,14 @@ async function procesarCargaMasiva(event) {
         if (fileReadError) throw fileReadError;
         
         // Asumiendo que el primer elemento es el encabezado y el resto son datos
-        const encabezados = jsonData[0] ? jsonData[0].map(h => String(h).toLowerCase().trim()) : [];
+        //const encabezados = jsonData[0] ? jsonData[0].map(h => String(h).toLowerCase().trim()) : [];
+        const encabezados = jsonData[0] ? jsonData[0].map(h => String(h)) : [];
         const datosResidentes = jsonData.slice(1);
         
         Swal.close(); 
         
         // --- Validaciones Críticas Locales ---
-        const limiteRegistros = 2000;
+        const limiteRegistros = 500;
         
         if (datosResidentes.length > limiteRegistros) {
             await mostrarAlerta({
@@ -721,15 +735,26 @@ async function procesarCargaMasiva(event) {
         // Contador de tiempo
         const startTime = performance.now(); 
         const timerElement = document.getElementById('timer-status');
-        timerElement.innerHTML = 'Calculando latencia...'; 
+
+        const timerInterval = setInterval(() => {
+        const currentTime = performance.now();
+        const elapsedTime = ((currentTime - startTime) / 1000).toFixed(2);
+        // 🚨 Actualizar el texto del span con el tiempo transcurrido
+        if (timerElement) {
+            timerElement.innerHTML = `${elapsedTime} segundos`; 
+        }
+        }, 100); // Actualiza cada 100 milisegundos
+
+        //timerElement.innerHTML = 'Calculando latencia...'; 
             
         // Llamada a la Cloud Function
         const resultCloud = await llamarApi('cargaMasiva', { 
             fileName: fileNameInStorage, 
             bucketName: bucketName,
-            adminUid: adminUser.uid
+            adminUid: adminUser.uid,
+            zonaHabitacionalClave: _zonaHabitacionalSeleccionadaClave
         });
-
+        clearInterval(timerInterval);
         // Registrar tiempo de finalización
         const endTime = performance.now();
         const duration = ((endTime - startTime) / 1000).toFixed(2); // Duración en segundos
@@ -785,6 +810,8 @@ async function procesarCargaMasiva(event) {
                 showConfirmButton: true, // Forzar la aparición del botón "OK"
                 timer: undefined        // Asegurar que no haya un temporizador                
             });
+            await cargarCatalogo(true); 
+            console.log("Catálogo recargado después de la carga masiva.");
 
         } // <-- Cierre del IF (resultCloud.success)
 
@@ -819,7 +846,315 @@ async function procesarCargaMasiva(event) {
         // Limpia el input de archivo para permitir una nueva selección
         if (fileInput) fileInput.value = '';
     }
-} // <-- Cierre de la función procesarCargaMasiva
+} */
+
+    // sResidentes.js
+
+async function procesarCargaMasiva(event) {
+    const file = event.target.files[0];
+    const fileInput = event.target;
+    
+    if (!file) {
+        console.log("No se seleccionó ningún archivo.");
+        return;
+    }
+    fileInput.value = '';
+
+    // =========================================================
+    // 🚨 CAMBIO 1: VALIDACIÓN DE ZONA PARA ROLES SELECCIONABLES (Evita el error "AUSENTE")
+    // =========================================================
+    // Se asume que _rolUsuarioActual y _zonaHabitacionalSeleccionadaClave son variables globales.
+    const rolesQueDebenSeleccionarZona = ['admin', 'mantto']; 
+    let zonaClaveAUsar = _zonaHabitacionalSeleccionadaClave;
+
+    // Si la variable global es null/undefined, intentar leer directamente del localStorage
+    if (!zonaClaveAUsar) { // <--- Si no se cargó globalmente a tiempo
+        zonaClaveAUsar = localStorage.getItem('zonaAdminClave'); // <--- Leer directamente del storage
+    }  
+
+    if (_rolUsuarioActual && 
+        rolesQueDebenSeleccionarZona.includes(_rolUsuarioActual.toLowerCase()) && 
+        !zonaClaveAUsar
+    ) {
+        // Si no hay clave de zona para un rol seleccionable, forzamos un error local.
+        await mostrarAlerta({ 
+            title: 'Zona de Trabajo Faltante', 
+            html: 'El rol <b>' + _rolUsuarioActual + '</b> debe tener una Zona de Trabajo seleccionada para realizar la carga masiva.', 
+            icon: 'warning' 
+        });
+        fileInput.value = '';
+        return;
+    }
+    // -----------------------------------------------------------------------------
+    
+    try {
+        // =========================================================
+        // ETAPA 1: LECTURA Y VALIDACIÓN LOCAL DEL ARCHIVO EXCEL
+        // =========================================================
+        
+        Swal.fire({
+            title: 'Leyendo archivo...',
+            text: 'Validando formato y datos. Por favor, espere.',
+            icon: 'info',
+            showConfirmButton: false,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        // Lectura del archivo como ArrayBuffer para XLSX
+        const { jsonData, fileReadError } = await new Promise((resolve) => {
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    // Asume que la librería XLSX está cargada globalmente
+                    const workbook = XLSX.read(data, { type: 'array' }); 
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    
+                    // Convierte a Array de Arrays, donde la Fila 1 es jsonData[0]
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    resolve({ jsonData, fileReadError: null });
+                } catch (error) {
+                    resolve({ jsonData: null, fileReadError: error });
+                }
+            };
+            
+            reader.onerror = (error) => {
+                resolve({ jsonData: null, fileReadError: new Error(`Error de lectura de archivo: ${error.message}`) });
+            };
+            
+            reader.readAsArrayBuffer(file);
+        });
+        
+        if (fileReadError) throw fileReadError;
+        
+        // Asumiendo que el primer elemento es el encabezado y el resto son datos
+        const encabezados = jsonData[0] ? jsonData[0].map(h => String(h)) : [];
+        const datosResidentes = jsonData.slice(1);
+        
+        Swal.close(); 
+        
+        // --- Validaciones Críticas Locales ---
+        const limiteRegistros = 500;
+        
+        if (datosResidentes.length > limiteRegistros) {
+            await mostrarAlerta({
+                title: 'Límite Excedido',
+                html: `El archivo contiene <b>${datosResidentes.length}</b> registros. El límite es de <b>${limiteRegistros}</b>.`,
+                icon: 'error'
+            });
+            fileInput.value = '';
+            return;
+        }
+
+        if (datosResidentes.length === 0) {
+            await mostrarAlerta({ title: 'Archivo Vacío', html: 'El archivo Excel no contiene datos para procesar.', icon: 'warning' });
+            fileInput.value = '';
+            return;
+        }
+
+        // --- Validación de Encabezados y Datos (asumiendo que existen estas funciones) ---
+        const erroresEncabezados = validarEncabezados(encabezados);
+        if (erroresEncabezados.length > 0) {
+             await mostrarAlerta({
+                 title: 'Encabezados Faltantes',
+                 html: `Faltan:<br><strong>${erroresEncabezados.join(', ')}</strong>`,
+                 icon: 'error'
+             });
+             fileInput.value = '';
+             return;
+        }
+
+        const erroresDatos = validarDatosResidentes(datosResidentes, encabezados);
+        if (erroresDatos.length > 0) {
+             const result = await Swal.fire({ 
+                 title: 'Errores en los Datos',
+                 html: 'Se encontraron errores de validación en los datos. Corrija el archivo.', 
+                 icon: 'error', 
+                 showCancelButton: true,
+                 confirmButtonText: 'Exportar Errores',
+                 cancelButtonText: 'Cerrar'
+             });
+             if (result.isConfirmed) {
+                 // Asume que tienes la función exportarErroresAExcel definida
+                 exportarErroresAExcel(erroresDatos); 
+             }
+             fileInput.value = '';
+             return;
+        }
+        
+        // --- Confirmación del Usuario ---
+        const confirmacion = await Swal.fire({
+            title: '¿Deseas cargar este archivo?',
+            text: `Se cargará el archivo ${file.name} con ${datosResidentes.length} registros.`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, cargar archivo',
+            cancelButtonText: 'Cancelar'
+        });
+
+        if (!confirmacion.isConfirmed) {
+            fileInput.value = '';
+            return;
+        }
+
+        // =========================================================
+        // ETAPA 2: SUBIDA DEL ARCHIVO A CLOUD STORAGE
+        // =========================================================
+
+        Swal.fire({
+            title: 'Subiendo archivo...',
+            html: `Se subirá <b>${file.name}</b> a Cloud Storage.<br>Por favor, no cierre esta ventana.`,
+            icon: 'info',
+            showConfirmButton: false,
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+        
+        const auth = getAuth(); 
+        const adminUser = auth.currentUser;
+        if (!adminUser) throw new Error("No se encontró usuario administrador autenticado.");
+
+        const nombreDelArchivoSubido = file.name;
+        const uploadFileName = `uploads/${nombreDelArchivoSubido}`; 
+        
+        // Asume que storageRef, storage y uploadBytes están definidas/importadas
+        const storageReference = storageRef(storage, uploadFileName);
+        const uploadResult = await uploadBytes(storageReference, file);
+
+        const bucketName = uploadResult.ref.bucket;
+        const fileNameInStorage = uploadResult.ref.name; 
+        
+        // =========================================================
+        // ETAPA 3: LLAMADA A LA CLOUD FUNCTION DE PROCESAMIENTO
+        // =========================================================
+        
+        Swal.fire({
+            title: 'Iniciando carga...',
+            html: `Llamando al servidor para iniciar el procesamiento masivo de datos.<br><span id="timer-status"></span>`,
+            icon: 'info',
+            showConfirmButton: false,
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        // Contador de tiempo
+        const startTime = performance.now(); 
+        const timerElement = document.getElementById('timer-status');
+
+        const timerInterval = setInterval(() => {
+        const currentTime = performance.now();
+        const elapsedTime = ((currentTime - startTime) / 1000).toFixed(2);
+        // Actualizar el texto del span con el tiempo transcurrido
+        if (timerElement) {
+            timerElement.innerHTML = `${elapsedTime} segundos`; 
+        }
+        }, 100); // Actualiza cada 100 milisegundos
+
+        // Llamada a la Cloud Function
+        const resultCloud = await llamarApi('cargaMasiva', { 
+            fileName: fileNameInStorage, 
+            bucketName: bucketName,
+            adminUid: adminUser.uid,
+            // 🌟 CAMBIO CRÍTICO: Aseguramos el envío del valor de la clave de zona
+            zonaHabitacionalClave: zonaClaveAUsar 
+        });
+        clearInterval(timerInterval);
+        // Registrar tiempo de finalización
+        const endTime = performance.now();
+        const duration = ((endTime - startTime) / 1000).toFixed(2); // Duración en segundos
+
+
+        // =========================================================
+        // ETAPA 4: REPORTE FINAL DE RESULTADOS
+        // =========================================================
+
+        if (resultCloud.success) {
+            const finalSummary = resultCloud.summary; 
+            
+            // Función auxiliar para formatear la lista de errores
+            const formatExecutionErrors = (errorsArray) => {
+                if (!errorsArray || errorsArray.length === 0) return '';
+                
+                let listHtml = '<h4 style="color: red; margin-top: 10px;">❌ Errores de Ejecución:</h4>';
+                listHtml += '<ul style="text-align: left; max-height: 200px; overflow-y: auto; padding-left: 20px; font-size: 0.9em;">';
+                
+                errorsArray.forEach(errorMsg => {
+                    listHtml += `<li style="margin-bottom: 5px;">${errorMsg}</li>`;
+                });
+                listHtml += '</ul>';
+                return listHtml;
+            };
+            
+            // Formatear los errores de ejecución (si existen)
+            const detailedErrorsHtml = formatExecutionErrors(finalSummary.erroresDetalle);
+
+
+            let htmlMessage = `
+                <p style="text-align: left;">Proceso finalizado con ${finalSummary.errores > 0 ? 'Advertencias' : 'Éxito'}.</p>
+                <p style="text-align: left; font-weight: bold; color: green;">⏱️ Tiempo de procesamiento: ${duration} segundos</p>
+                <ul style="text-align: left; list-style-type: none; padding-left: 0;">
+                    <li>✅ **Agregados:** ${finalSummary.agregar || 0}</li>
+                    <li>🔄 **Actualizados:** ${finalSummary.actualizar || 0}</li>
+                    <li>🗑️ **Eliminados:** ${finalSummary.eliminar || 0}</li>
+                    <li style="${finalSummary.errores > 0 ? 'color: red; font-weight: bold;' : 'color: green;'}">
+                        ${finalSummary.errores > 0 ? '🚨' : '✅'} **Errores Totales:** ${finalSummary.errores || 0}
+                    </li>
+                </ul>
+                
+                ${detailedErrorsHtml} `; // Inyección del detalle de errores
+            
+            // Determinar el ícono y título final
+            const finalIcon = finalSummary.errores > 0 ? 'warning' : 'success';
+            const finalTitle = finalSummary.errores > 0 ? 'Carga Finalizada con Advertencias' : '¡Carga Exitosa!';
+            
+            await mostrarAlerta({ 
+                title: finalTitle, 
+                html: htmlMessage, 
+                icon: finalIcon, 
+                showConfirmButton: true, 
+                timer: undefined                
+            });
+            await cargarCatalogo(true); 
+            console.log("Catálogo recargado después de la carga masiva.");
+
+        } // <-- Cierre del IF (resultCloud.success)
+
+    } // <-- Cierre del TRY principal
+
+    catch (error) {
+        // =========================================================
+        // MANEJO DE ERRORES CRÍTICOS (General Catch)
+        // =========================================================
+        console.error("Error CRÍTICO en la carga masiva (Frontend):", error);
+        
+        let errorMessage = error.message || "Ocurrió un error desconocido. Revise los logs del navegador.";
+        
+        // Si el error viene de la Cloud Function (Error 400/500), se extrae el mensaje y el detalle
+        if (error.apiResponse && typeof error.apiResponse === 'object') {
+            
+            errorMessage = error.apiResponse.message || errorMessage;
+            
+            if (error.apiResponse.errors && error.apiResponse.errors.length > 0) {
+                 // Errores de validación previa (del bloque F en el backend)
+                 let detailList = error.apiResponse.errors.map(e => `- ${e.message}`).join('<br>');
+                 errorMessage += `<br><br><b>Detalle de Validación Previa:</b><br><ul style="text-align: left; padding-left: 20px;">${detailList}</ul>`;
+            }
+        }
+
+        await mostrarAlerta({
+            title: 'Error de Procesamiento',
+            html: `Ocurrió un error crítico: <br><br><strong>${errorMessage}</strong>`,
+            icon: 'error'
+        });
+
+        // Limpia el input de archivo para permitir una nueva selección
+        if (fileInput) fileInput.value = '';
+    }
+}
 
 function validarEncabezados(encabezados) {
     const errores = [];
@@ -838,6 +1173,7 @@ function validarDatosResidentes(datos, encabezados) {
     ENCABEZADOS_REQUERIDOS_.forEach(encabezado => {
         indexMap[encabezado] = encabezados.indexOf(encabezado);
     });
+    const qrsIndex = encabezados.indexOf('qrs_permitidos');
 
     datos.forEach((fila, indice) => {
         const numeroLinea = indice + 2; // +1 por el índice base 0, +1 por la fila de encabezados
@@ -888,6 +1224,18 @@ function validarDatosResidentes(datos, encabezados) {
                 });
             }
         }
+        
+        // 5. Validar QRs Permitidos (si la columna existe)
+        if (qrsIndex !== -1) {
+            const qrsVal = parseInt(fila[qrsIndex], 10);
+            if (isNaN(qrsVal) || qrsVal < 1 || qrsVal > 20) {
+                errores.push({
+                    tipo: 'Valor Inválido',
+                    linea: numeroLinea,
+                    descripcion: `El valor '${fila[qrsIndex]}' en 'qrs_permitidos' debe ser un número entre 1 y 20.`
+                });
+            }
+        }
     });
 
     return errores;
@@ -928,116 +1276,375 @@ function inicializarApp() {
     // ⭐ 1. APLICAR TRUCO DE URL LIMPIO INMEDIATAMENTE ⭐
     limpiarUrlInicial(); 
     
-    // Aplicar las preferencias de tema y fondo (se mantiene aquí, aunque puedes moverla fuera del onAuthStateChanged)
-    const preferencias = obtenerPreferenciasActuales();
-    aplicarPreferencias(preferencias);
-    
     // 2. INICIAR LISTENER DE AUTENTICACIÓN
     onAuthStateChanged(auth, async (user) => {
         if (user) {
+            // Usuario autenticado
             uidCreadorActual = user.uid;
             
-            // =========================================================================
-            // === LÓGICA DE SESIÓN Y SEGURIDAD (TODA TU LÓGICA EXISTENTE) ===
-            // =========================================================================
-            const miSesionId = obtenerIdSesion();
-            localStorage.setItem('sesionId', miSesionId);
+            // 1. Carga de datos básicos y definiciones de roles
+            _rolUsuarioActual = localStorage.getItem('usuarioRol');
+            let zonaIdPersistida = localStorage.getItem('zonaAdminId');
+            let zonaClavePersistida = localStorage.getItem('zonaAdminClave');
+            let zonaNombrePersistida = localStorage.getItem('zonaAdminNombre'); // 🚨 NUEVO: Cargar el nombre persistido
+            
+            const rolesConZonaFija = ['administracion']; // Roles cuya zona se lee de la DB (Vía Cloud Function)
+            const rolesQueDebenSeleccionarZona = ['admin', 'mantto']; // Roles que seleccionan su zona
 
-            try {
-                // Obtener y eliminar sesiones anteriores, y registrar la nueva
-                const sesionesRef = ref(database, 'sesiones');
-                const sesionesSnapshot = await get(sesionesRef);
-                let sesionesUsuario = [];
+            // 🛑 LÓGICA CLAVE DE LA ZONA (Diferenciando roles) 🛑
+            
+            // --- Caso 1: Cargar Zona Fija (ej: rol 'administracion') si no está en localStorage ---
+            // Solo se ejecuta si falta el ID de zona Y el rol es de zona fija.
+            if (!zonaIdPersistida && _rolUsuarioActual && rolesConZonaFija.includes(_rolUsuarioActual.toLowerCase())) {
+                
+                // 🟢 Implementación segura con Cloud Function
+                try {
+                    console.log("Llamando a la Cloud Function 'getAdminZone' para cargar zona fija...");
+                    const result = await llamarApi('getAdminZone'); // Asumo que llamarApi ya usa firebase.functions().httpsCallable
+                    
+                    if (result && result.success && result.zona_habitacional_id) {
+                        
+                        // 1. Asignar y persistir el ID
+                        zonaIdPersistida = result.zona_habitacional_id;
+                        localStorage.setItem('zonaAdminId', zonaIdPersistida); 
 
-                if (sesionesSnapshot.exists()) {
-                    sesionesSnapshot.forEach((childSnapshot) => {
-                        if (childSnapshot.val() === user.uid) {
-                            sesionesUsuario.push(childSnapshot.key);
+                        // 2. Asignar y persistir la CLAVE
+                        if (result.zona_habitacional_clave) {
+                            zonaClavePersistida = result.zona_habitacional_clave;
+                            localStorage.setItem('zonaAdminClave', zonaClavePersistida);
+                        } 
+                        
+                        // 3. 🚨 ¡ADECUACIÓN CLAVE! Asignar y persistir el NOMBRE
+                        if (result.zona_habitacional_nombre) {
+                            zonaNombrePersistida = result.zona_habitacional_nombre;
+                            localStorage.setItem('zonaAdminNombre', zonaNombrePersistida);
                         }
-                    });
+
+                        console.log(`Zona fija para rol ${_rolUsuarioActual} cargada de Cloud Function: ID=${zonaIdPersistida}, CLAVE=${zonaClavePersistida || 'N/A'}, NOMBRE=${zonaNombrePersistida || 'N/A'}`);
+                        
+                        if (!result.zona_habitacional_clave || !result.zona_habitacional_nombre) {
+                             console.warn("CF 'getAdminZone' devolvió ID pero faltan CLAVE o NOMBRE de zona.");
+                        }
+
+                    } else {
+                        console.log("Cloud Function no devolvió ID de zona fija o hubo un error en la CF.");
+                    }
+                } catch (apiError) {
+                    console.error("❌ Error al invocar getAdminZone (CF):", apiError);
+                    // Si falla la CF, las zonas persisten como null.
                 }
+            }
+            // 🛑 FIN DE LÓGICA DE CARGA SEGURA 🛑
 
-                await Promise.all(sesionesUsuario.map(async (sesionId) => {
-                    if (sesionId !== miSesionId) {
-                        const sesionRef = ref(database, `sesiones/${sesionId}`);
-                        // 🚨 USANDO FUNCIÓN 'remove' IMPORTADA
-                        if (typeof remove !== 'undefined') {
-                            await remove(sesionRef); 
-                        } else {
-                            console.error("Función 'remove' de Firebase no definida.");
-                        }
-                    }
-                }));
+            // --- Asignación final de las variables globales ---
+            if (zonaIdPersistida) {
+                // 🟢 La variable global CRÍTICA _zonaHabitacionalSeleccionadaId se establece aquí
+                _zonaHabitacionalSeleccionadaId = zonaIdPersistida; 
+                console.log("Zona de trabajo configurada:", _zonaHabitacionalSeleccionadaId);
+            } else {
+                _zonaHabitacionalSeleccionadaId = null;
+            }
+            
+            // 🟢 La variable global CRÍTICA _zonaHabitacionalSeleccionadaClave se establece aquí
+            _zonaHabitacionalSeleccionadaClave = zonaClavePersistida || null;
 
-                await set(ref(database, `sesiones/${miSesionId}`), user.uid);
-                console.log("Sesión registrada en la base de datos con ID:", miSesionId);
+            // 🟢 🚨 NUEVO: La variable global para el nombre
+            _zonaHabitacionalSeleccionadaNombre = zonaNombrePersistida || null;
+            
+            // 💡 Puedes añadir aquí la lógica para actualizar un elemento de la interfaz (ej: un saludo o encabezado) 
+            // usando _zonaHabitacionalSeleccionadaNombre.
+            actualizarEncabezadoZona(_zonaHabitacionalSeleccionadaNombre, _zonaHabitacionalSeleccionadaClave);
 
-                // Listener para el cierre de sesión forzado por otra pestaña o timeout
-                onValue(ref(database, `sesiones/${miSesionId}`), (snapshot) => {
-                    if (!snapshot.exists()) {
-                        console.log("Sesión eliminada. Cerrando sesión...");
-                        manejarSesionCerrada();
-                    }
-                });
+
+            // =========================================================================
+            // === LÓGICA DE SESIÓN Y SEGURIDAD (Sin cambios aquí) ===
+            // =========================================================================
+            // La obtención del ID de sesión ahora es manejada internamente por sessionManager
+            
+            // ✅ CORRECCIÓN: Se llama a registrarSesionActiva para iniciar el monitoreo.
+            sessionManager.registrarSesionActiva(user.uid);
+            
+            try {
+                // ✅ CORRECCIÓN: Se elimina toda la lógica duplicada de manejo de sesión.
+                // sessionManager.registrarSesionActiva ahora se encarga de:
+                // 1. Registrar la sesión con el objeto { sessionId, browserId }.
+                // 2. Configurar onDisconnect.
+                // 3. Iniciar el monitoreo con onValue.
+                // 4. Configurar el listener beforeunload para una navegación limpia.
+                // Por lo tanto, no se necesita más código de sesión aquí.
+                console.log("Invocando a sessionManager para registrar y monitorear la sesión.");
 
                 // Iniciar o reiniciar el temporizador de inactividad
-                // Asegúrate de que iniciarTemporizador reciba el ID del elemento y la función de deslogueo
-                iniciarTemporizador(timerDisplay.id, () => desloguearUsuario());
-                console.log("sali SiniciarTemporizador...");
+                sessionManager.iniciarTemporizador(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad'));
                 
-                // Agrega los listeners de actividad (asegúrate de que actualizarActividadUsuario esté importada)
-                document.addEventListener('mousemove', actualizarActividadUsuario);
-                document.addEventListener('keydown', actualizarActividadUsuario);
-                // =========================================================================
-                // === FIN DE LÓGICA DE SESIÓN Y SEGURIDAD ===
-                // =========================================================================
+                // Agrega los listeners de actividad (esto es correcto, ya que es específico de la UI de esta página)
+                document.addEventListener('mousemove', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad')));
+                document.addEventListener('keydown', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad')));
                 
-                // Carga de catálogos y datos
+                // Carga de catálogos fijos (Estatus)
                 await cargarEstatusCatalogo();
                 llenarFiltrosEstatus();
                 
                 // ⭐ 3. CONFIGURAR EVENTOS UNA SOLA VEZ ⭐
                 if (!eventosConfigurados) {
-                    // Esta función debe contener el listener para btnVolver
                     configurarEventos(); 
-                    eventosConfigurados = true; // Marca como configurado
+                    eventosConfigurados = true; 
                 }
-                
-                // Carga inicial y listener de datos en tiempo real para residentes
-                cargarCatalogo(true); // Carga inicial
-                
-                const residentesRef = ref(database, 'sgss/residentes');
-                // Listener de Firebase DB para mantener el catálogo en tiempo real
-                onValue(residentesRef, (snapshot) => {
-                    _todosLosOriginales = [];
-                    if (snapshot.exists()) {
-                        snapshot.forEach(childSnapshot => {
-                            _todosLosOriginales.push({
-                                id: childSnapshot.key,
-                                ...childSnapshot.val()
-                            });
-                        });
-                    }
-                    _todosLosOriginales.sort((a, b) => a.clave.localeCompare(b.clave));
-                    _FiltradosActuales = aplicarFiltros(_todosLosOriginales);
-                    _FiltradosParaExportar = [..._FiltradosActuales];
-                    const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } =
-                        obtenerPaginaDeDatos(TIPO_PAGINACION, _FiltradosActuales);
-                    renderizarTarjetas(items);
-                    renderPagination(totalPaginas, paginaActual, hayPaginaAnterior, hayPaginaSiguiente);
-                });
 
+                // Lógica de visibilidad del botón de "Cambiar Zona" para roles seleccionables
+                const btnCambiarZona = document.getElementById('btnCambiarZona');
+                if (btnCambiarZona) {
+                    if (_rolUsuarioActual && rolesQueDebenSeleccionarZona.includes(_rolUsuarioActual.toLowerCase())) {
+                        btnCambiarZona.style.display = 'flex';
+                        btnCambiarZona.addEventListener('click', manejarCambioDeZona);
+                        console.log(`Botón 'Cambiar Zona' habilitado para el rol: ${_rolUsuarioActual}`);
+                    } else {
+                        btnCambiarZona.style.display = 'none';
+                        console.log(`Botón 'Cambiar Zona' oculto para el rol: ${_rolUsuarioActual}`);
+                    }
+                }                
+
+            // ⭐️ LÓGICA DE BOTONES "VOLVER" Y "CERRAR SESIÓN" ⭐️
+            if (btnVolver && btnCerrarSesion && btnVolverTexto) {
+                const rolesConDosBotones = ['admin', 'mantto'];
+
+                if (rolesConDosBotones.includes(_rolUsuarioActual.toLowerCase())) {
+                    // Roles admin/mantto: Muestran "Volver" (al menú) y "Cerrar Sesión"
+                    btnVolverTexto.textContent = 'Volver';
+                    btnVolver.title = 'Volver al Menú';
+                    btnVolver.style.display = 'flex';
+                    btnCerrarSesion.style.display = 'flex';
+
+                    btnVolver.removeEventListener('click', manejarCierreDeSesion); // Asegurar que no tenga el listener de cierre
+                    btnVolver.addEventListener('click', manejarVolverAMenu);
+                    btnCerrarSesion.addEventListener('click', manejarCierreDeSesion);
+                } else {
+                    // Otros roles (administracion, residente, etc.): Muestran solo "Cerrar Sesión"
+                    btnVolverTexto.textContent = 'Cerrar Sesión';
+                    btnVolver.title = 'Cerrar Sesión';
+                    btnVolver.addEventListener('click', manejarCierreDeSesion);
+                    btnCerrarSesion.style.display = 'none';
+                }
+            }
+                
+                // =========================================================================
+                // 🛑 LÓGICA DE CARGA DE CATÁLOGO Y SELECCIÓN CONDICIONAL FINAL 🛑
+                // =========================================================================
+                
+                // Condición: Si el rol es seleccionable ('admin'/'mantto') Y la zona NO se pudo cargar
+                if (_rolUsuarioActual && 
+                    rolesQueDebenSeleccionarZona.includes(_rolUsuarioActual.toLowerCase()) && 
+                    !_zonaHabitacionalSeleccionadaId 
+                ) {
+                    console.log(`Usuario ${_rolUsuarioActual} detectado. La zona no está definida. Forzando selección...`);
+                    // Esto forzará el SweetAlert y, una vez completado, llamará a cargarCatalogo().
+                    await cargarYSeleccionarZonaParaAdmin();
+                    
+                } else {
+                    // Se ejecuta para: 1) rol 'administracion' (zona ya cargada), 
+                    // 2) rol 'admin/mantto' (zona ya cargada de localStorage), 
+                    // 3) otros roles.
+                    const zonaInfo = _zonaHabitacionalSeleccionadaId ? `con zona ${_zonaHabitacionalSeleccionadaId}` : 'sin zona (ej: residente)';
+                    console.log(`Usuario ${_rolUsuarioActual} detectado. Cargando catálogo directamente ${zonaInfo}.`);
+                    await cargarCatalogo(true);
+                }
 
             } catch (error) {
-                console.error('Error durante la inicialización de la sesión o la carga de datos:', error);
-                await desloguearUsuario(); // Desloguear si hay un problema crítico
+                console.error('Error durante la inicialización o la carga de datos:', error);
+                await sessionManager.desloguearUsuario(); // Desloguear si hay un problema crítico
                 return;
             }
         } else {
             // Usuario no autenticado: redirigir
-            manejarSesionCerrada();
+            sessionManager.manejarSesionCerrada();
         }
     });
+}
+
+/**
+ * Actualiza el título de la página para mostrar la zona de trabajo actual.
+ * @param {string | null} nombreZona - El nombre de la zona a mostrar.
+ * @param {string | null} claveZona - La clave de la zona.
+ */
+function actualizarEncabezadoZona(nombreZona, claveZona) {
+    if (nombreZonaTitulo) {
+        if (nombreZona) {
+            nombreZonaTitulo.textContent = `(${nombreZona})`;
+            nombreZonaTitulo.style.display = 'inline'; // O 'block' según tu layout
+        } else {
+            // Si no hay zona, se oculta el span
+            nombreZonaTitulo.textContent = '';
+            nombreZonaTitulo.style.display = 'none';
+        }
+    }
+}
+
+async function cargarYSeleccionarZonaParaAdmin() {
+    console.log("➡️ Iniciando flujo de selección de zona para Admin.");
+    
+    // Deshabilitar botones mientras se espera la selección.
+    btnAgregar.disabled = true;
+    btnCargaMasiva.disabled = true;
+
+    try {
+        // 1. Cargar las zonas disponibles usando la API
+        console.log("   - 1. Llamando a cargarZonasHabitacionales...");
+        _zonasHabitacionalesDisponibles = await cargarZonasHabitacionales(); 
+        console.log(`   - 1. OK. Zonas cargadas: ${_zonasHabitacionalesDisponibles.length}`);
+        
+        // 2. Verificar si hay zonas para seleccionar
+        if (!Array.isArray(_zonasHabitacionalesDisponibles) || _zonasHabitacionalesDisponibles.length === 0) {
+            console.warn("   - 2. No se encontraron zonas habitacionales disponibles.");
+            await mostrarAlerta({ 
+                title: 'Sin Zonas', 
+                html: 'No hay zonas habitacionales configuradas o no se pudieron cargar.', 
+                icon: 'error' 
+            });
+            return;
+        }
+
+        // 3. Formatear las zonas para el selector de SweetAlert2
+        const inputOptions = new Map(_zonasHabitacionalesDisponibles.map(zona => [zona.id, zona.nombre]));
+
+        // 4. Mostrar el selector al administrador
+        const { value: zonaIdSeleccionada } = await Swal.fire({
+            // ... (SweetAlert2 code) ...
+            title: 'Selecciona tu Zona de Trabajo',
+            text: 'Como administrador, debes seleccionar la zona que gestionarás en esta sesión. Esta zona será guardada en tu perfil.',
+            icon: 'question',
+            input: 'select',
+            inputOptions: inputOptions,
+            inputPlaceholder: 'Selecciona una zona',
+            showCancelButton: false,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            confirmButtonText: 'Confirmar Zona'
+        });
+
+        // 5. Procesar la selección
+        if (zonaIdSeleccionada) {
+            console.log(`   - 5. Zona seleccionada: ${zonaIdSeleccionada}. Procediendo a guardar en BD.`);
+            
+            // 🛑 LÓGICA CRÍTICA DE BÚSQUEDA DE CLAVE Y NOMBRE 🛑
+            const zonaSeleccionada = _zonasHabitacionalesDisponibles.find(z => z.id === zonaIdSeleccionada);
+            
+            if (!zonaSeleccionada || !zonaSeleccionada.clave) {
+                // Esto es un error de datos: La zona seleccionada no tiene clave o no se encontró.
+                throw new Error("No se pudo encontrar la clave de la zona seleccionada en el catálogo.");
+            }
+
+            const zonaClaveSeleccionada = zonaSeleccionada.clave;
+            const zonaNombreSeleccionado = zonaSeleccionada.nombre;
+            // ----------------------------------------------------------------------
+            
+            // 5.1. Asignar variables globales (ID, CLAVE y NOMBRE)
+            _zonaHabitacionalSeleccionadaId = zonaIdSeleccionada;
+            _zonaHabitacionalSeleccionadaClave = zonaClaveSeleccionada; // 🚨 CAMBIO AÑADIDO
+            _zonaHabitacionalSeleccionadaNombre = zonaNombreSeleccionado; // 🚨 CAMBIO AÑADIDO
+
+            // 5.2. Persistir en localStorage
+            localStorage.setItem('zonaAdminId', zonaIdSeleccionada);
+            localStorage.setItem('zonaAdminClave', zonaClaveSeleccionada); // 🚨 CAMBIO AÑADIDO
+            localStorage.setItem('zonaAdminNombre', zonaNombreSeleccionado); // 🚨 CAMBIO AÑADIDO
+            
+            // 5.3. Llamar a la API para GUARDAR la zona en el perfil del Admin (BD)
+            // Ya tienes la clave, puedes enviarla también al backend para que la guarde junto al ID si lo deseas, 
+            // aunque el backend puede inferirla desde el ID.
+            await llamarApi('asignarZonaAdmin', { 
+                zona_habitacional_id: zonaIdSeleccionada,
+                zona_habitacional_clave: zonaClaveSeleccionada // Opcional, pero recomendado
+            });
+            
+            console.log(`   - 5. OK. Zona ${zonaNombreSeleccionado} (${zonaClaveSeleccionada}) guardada en BD. Iniciando carga de catálogo.`);
+
+            // 5.4. Actualizar el encabezado (si existe la función)
+            actualizarEncabezadoZona(_zonaHabitacionalSeleccionadaNombre, _zonaHabitacionalSeleccionadaClave); // 🚨 CAMBIO AÑADIDO
+
+            // 5.5. Si el guardado en BD es exitoso, procedemos a cargar los residentes.
+            await cargarCatalogo(true); 
+            
+            // Habilitar los botones después de la selección exitosa
+            btnAgregar.disabled = false;
+            btnCargaMasiva.disabled = false;
+
+        } else {
+            console.log("   - 5. Selección cancelada o vacía.");
+            await mostrarAlerta({ title: 'Atención', text: 'Debes seleccionar una zona para continuar.', icon: 'info' });
+        }
+        
+        console.log("✅ Flujo de selección finalizado con éxito.");
+
+    } catch (error) {
+        // ... (Manejo de errores) ...
+        console.error("❌ Error al seleccionar zona:", error);
+        await mostrarAlerta({ 
+            title: 'Error de Inicialización', 
+            html: `No se pudieron cargar o asignar las zonas habitacionales.<br>Detalle: <b>${error.message}</b>`, 
+            icon: 'error' 
+        });
+        // Aseguramos que los botones sigan deshabilitados
+        btnAgregar.disabled = true;
+        btnCargaMasiva.disabled = true;
+    }
+}
+
+async function cargarZonasHabitacionales() {
+    try {
+        // 🛑 llama a llamarApi, que devuelve el objeto completo { success: true, data: [...] }
+        const result = await llamarApi('zonas'); 
+        
+        // 🛑 CLAVE: Extraer el array del campo 'data' 🛑
+        // Si result.data existe y es un array, lo devolvemos. Si es null o undefined, devolvemos [].
+        // Usamos Array.isArray para asegurar que es el formato correcto, aunque no es estrictamente necesario 
+        // si el backend siempre devuelve un array o null/undefined en 'data'.
+        
+        if (result && Array.isArray(result.data)) {
+            return result.data;
+        } else if (result && result.success === false) {
+            // Si la llamada HTTP fue 200, pero la lógica del backend puso success: false
+            throw new Error(result.message || 'La operación de obtener zonas falló en el servidor.');
+        } else {
+            // Caso donde 'data' no está en el formato esperado (no es array)
+            console.error("Respuesta de API de zonas con formato inesperado:", result);
+            return []; // Devolver un array vacío para evitar el error .map()
+        }
+
+    } catch (error) {
+        console.error("Fallo durante la carga de zonas desde la API:", error);
+        // Propagamos el error para que sea capturado por el catch de cargarYSeleccionarZonaParaAdmin
+        throw error; 
+    }
+}
+
+async function manejarCambioDeZona() {
+    // 1. Mostrar confirmación
+    const result = await Swal.fire({
+        title: "¿Estás seguro?",
+        text: "Esto cambiará tu zona de trabajo actual en el sistema (se guardará en tu perfil).",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Sí, cambiar zona",
+        cancelButtonText: "Cancelar"
+    });
+
+    if (result.isConfirmed) {
+        try {
+            // 2. Llama al flujo existente:
+            // Esto forzará la selección, guardará en BD y recargará el catálogo.
+            await cargarYSeleccionarZonaParaAdmin();
+            
+            // 3. Notificación de éxito
+            await mostrarAlerta({
+                title: 'Zona Actualizada',
+                text: `Tu nueva zona de trabajo ha sido guardada y la lista de residentes se ha actualizado.`,
+                icon: 'success'
+            });
+
+        } catch (error) {
+            console.error("Fallo al ejecutar el cambio de zona:", error);
+            // El manejo de errores de la API ya está dentro de cargarYSeleccionarZonaParaAdmin
+        }
+    }
 }
 
 document.addEventListener('DOMContentLoaded', inicializarApp);
@@ -1059,7 +1666,18 @@ function limpiarUrlInicial() {
     }
 }
 
-async function manejarVolver() {
+/**
+ * Navega de vuelta a la página del menú principal sin cerrar sesión.
+ * Aplica solo para roles como 'admin' o 'mantto'.
+ */
+function manejarVolverAMenu() {
+    // 🚨 SOLUCIÓN: Usar history.back() para replicar el comportamiento del botón "Atrás" del navegador.
+    // Esto evita la condición de carrera que causaba el cierre de sesión al navegar al menú.
+    console.log("Navegando hacia atrás en el historial (al menú).");
+    window.history.back();
+}
+
+async function manejarCierreDeSesion() {
     const result = await Swal.fire({
         title: '¿Cerrar Sesión?',
         text: "Serás redirigido a la página de acceso.",
@@ -1073,8 +1691,8 @@ async function manejarVolver() {
 
     if (result.isConfirmed) {
         // Llama a la función importada de sesionManager.js que maneja el deslogueo.
-        if (typeof desloguearUsuario === 'function') {
-            await desloguearUsuario();
+        if (sessionManager && typeof sessionManager.desloguearUsuario === 'function') {
+            await sessionManager.desloguearUsuario();
         } else {
             console.error("Función desloguearUsuario no definida. Redirigiendo a mano.");
             window.location.href = '../index.html'; // Redirección de emergencia
@@ -1084,7 +1702,7 @@ async function manejarVolver() {
 
 function configurarEventos() {
     // Escuchador de Volver/Cerrar Sesión
-    if (btnVolver) btnVolver.addEventListener('click', manejarVolver); 
+    // 🚨 La lógica de los botones 'Volver' y 'Cerrar Sesión' se asigna dinámicamente en inicializarApp()
     
     // Escuchadores de eventos CRUD
     if (btnAgregar) btnAgregar.addEventListener('click', () => mostrarFormulario(null));
@@ -1097,14 +1715,20 @@ function configurarEventos() {
     if (filtroEstatusBusqueda) filtroEstatusBusqueda.addEventListener('change', () => cargarCatalogo(true));
     
     // Listeners de Paginación
-    if (botonPaginaAnterior) botonPaginaAnterior.addEventListener('click', () => {
-        retrocederPagina(TIPO_PAGINACION);
-        cargarCatalogo(false); // No reiniciar filtros/paginación, solo avanzar
-    });
-    if (botonPaginaSiguiente) botonPaginaSiguiente.addEventListener('click', () => {
-        avanzarPagina(TIPO_PAGINACION);
-        cargarCatalogo(false); // No reiniciar filtros/paginación, solo avanzar
-    });
+    if (botonPaginaAnterior) {
+        botonPaginaAnterior.addEventListener('click', () => {
+            const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } = retrocederPagina(TIPO_PAGINACION, _FiltradosActuales);
+            renderizarTarjetas(items);
+            renderPagination(totalPaginas, paginaActual, hayPaginaAnterior, hayPaginaSiguiente);
+        });
+    }
+    if (botonPaginaSiguiente) {
+        botonPaginaSiguiente.addEventListener('click', () => {
+            const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } = avanzarPagina(TIPO_PAGINACION, _FiltradosActuales);
+            renderizarTarjetas(items);
+            renderPagination(totalPaginas, paginaActual, hayPaginaAnterior, hayPaginaSiguiente);
+        });
+    }
 
     // Listeners de Carga Masiva y Exportación
     const archivoCargaMasiva = document.getElementById('archivoCargaMasiva');
@@ -1125,5 +1749,3 @@ function configurarEventos() {
     // Marcar que los eventos ya fueron configurados para evitar duplicados
     console.log("Todos los Eventos de la Interfaz Configurados.");
 }
-
-

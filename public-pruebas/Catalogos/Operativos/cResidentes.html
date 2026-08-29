@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Catálogo de Residentes</title>
+    <!-- Favicon para el sitio -->
+    <link rel="icon" href="../../imagenes/Logo_Ajustes.png" type="image/png">
     <link rel="stylesheet" href="../../estilos/eEstilos.css">
 
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -13,11 +15,13 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js" defer></script>    
+    <script type="module" src="../../scripts/mainUI.js"></script>
 
 </head>
 <body>
     <div class="contenedor">
-        <h1 id="tituloPrincipal">Gestión de Residentes</h1>
+        <h1 id="tituloPrincipal">Gestión de Residentes <span id="nombreZonaTitulo" class="subtitulo-zona"></span></h1>
         <p>Sesión restante: <span id="timer-value">0:00</span></p>
     </div>
 
@@ -47,6 +51,11 @@
                     <div class="grupo-formulario">
                         <label for="email">Correo Electrónico:</label>
                         <input type="email" id="email" name="email" required>
+                    </div>
+
+                    <div class="grupo-formulario">
+                        <label for="qrsPermitidos">QRs Permitidos (1-20):</label>
+                        <input type="number" id="qrsPermitidos" min="1" max="20" value="5">
                     </div>
 
                     <div class="grupo-formulario">
@@ -82,6 +91,9 @@
     </main>
 
     <div class="floating-buttons-container">
+        <button id="btnCambiarZona" class="floating-button btn-change-zone" style="display: none;">
+        <i class="fas fa-map-marker-alt"></i> <span>Cambiar Zona</span>
+        </button>
         <button id="btnAgregar" class="floating-button btn-add">
             <i class="fas fa-plus-circle"></i> <span>Agregar </span>
         </button>
@@ -91,14 +103,18 @@
         <button id="btnCargaMasiva" class="floating-button btn-upload">
             <i class="fas fa-upload"></i> <span>Carga Masiva</span>
         </button>          
-        <button id="btnVolver" class="floating-button btn-back" >
-            <i class="fas fa-arrow-left"></i> <span>Volver</span>
+        <button id="btnVolver" class="floating-button btn-back" title="Volver">
+            <i class="fas fa-arrow-left"></i> <span id="btnVolverTexto">Volver</span>
+        </button>
+        <button id="btnCerrarSesion" class="floating-button btn-logout" title="Cerrar Sesión" style="display: none;">
+            <i class="fas fa-sign-out-alt"></i>
+            <span>Cerrar Sesión</span>
         </button>
     </div>  
     <footer style="text-align: center;">
         <p>© 2025 Todos los derechos reservados.</p>
     </footer>
     <input type="file" id="archivoCargaMasiva" accept=".xlsx, .xls" style="display: none;">
-    <script type="module" src="./sResidentes.js"></script> 
+    <script type="module" src="/js/sResidentes"></script> 
 </body>
 </html>

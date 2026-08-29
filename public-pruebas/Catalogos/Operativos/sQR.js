@@ -16,6 +16,7 @@ import {
     actualizarActividadUsuario,
     desloguearUsuario
 } from '../../scripts/sesionManager.js';
+import { sessionManager } from '../../scripts/sesionManager.js';
 import { mostrarAlerta, cerrarAlerta } from '../../scripts/sUtils.js'; 
 import { registrarLog } from '../../scripts/slogManager.js';
 //import { interfaceImages } from '../../scripts/mainUI.js'; // Importado pero no usado aquí
@@ -25,6 +26,7 @@ import {
     avanzarPagina,
     retrocederPagina
 } from '../../scripts/Paginacion.js'; // Importado pero no usado aquí
+import { interfaceImages } from '../../scripts/mainUI.js';
 
 // Inicialización de Firebase
 const app = initializeApp(firebaseConfig);
@@ -38,6 +40,7 @@ const volverMenuCallback = () => {
     // Lógica para redirigir al usuario al menú principal
     console.log('Volviendo al menú anterior...');
     manejarSesionCerrada(); 
+    sessionManager.manejarSesionCerrada(); 
 };
 
 // =======================================================
@@ -47,6 +50,10 @@ const volverMenuCallback = () => {
 let currentUserId = null; 
 let capturedResidenteBlob = null; // Blob COMPRIMIDO de la imagen final
 let residenteStream = { stream: null, videoTrack: null }; // Objeto para controlar el stream
+let btnFlotanteVolver;
+let idToken = null;
+const defaultBackgroundUrl = interfaceImages.length > 0 ? interfaceImages[0].url : '';
+let qrGenerado = false; // Flag para controlar si ya se generó un QR
 
 // Elementos del DOM (Se inicializarán en initializeDomElements)
 let idResidenteFotoInput;
@@ -66,14 +73,70 @@ let btnFlotanteNuevoQR;
 let qrForm; 
 let fechaRegistroInput;
 let diaVisitaInput;
-let btnFlotanteVolver;
-let placasInput; // 
-let modeloInput; // 
+//let btnFlotanteVolver;
+//let placasInput; // 
+//let modeloInput; // 
+let placasInput; 
+let modeloInput; 
 let colorInput;  
+let tipoVisitaVehiculoInput;
+let tipoVisitaPieInput;
+let camposVehiculoContainer;
+const timerDisplay = document.getElementById('timer-value'); 
+const tituloPrincipalElement = document.getElementById('tituloPrincipal'); 
 
 // =======================================================
 // 3. FUNCIONES DE CÁMARA, ARCHIVO Y COMPRESIÓN
 // =======================================================
+
+function obtenerPreferenciasActuales() {
+    try {
+        const preferenciasGuardadas = localStorage.getItem('interfazPreferencias');
+        if (preferenciasGuardadas) {
+            return { ...getDefaultPreferences(), ...JSON.parse(preferenciasGuardadas) };
+        }
+    } catch (error) {
+        console.error('Error al cargar preferencias de interfaz desde localStorage:', error);
+    }
+    return getDefaultPreferences();
+}
+
+function getDefaultPreferences() {
+    return {
+        temaOscuro: false,
+        tamanoFuente: 'medium',
+        mostrarNotificaciones: true,
+        fondoImagenUrl: defaultBackgroundUrl,
+        logoTitleContainerColor: 'transparent'
+    };
+}
+
+function aplicarPreferencias(preferencias) {
+    const body = document.body;
+
+    if (preferencias.temaOscuro) {
+        body.classList.add('tema-oscuro');
+    } else {
+        body.classList.remove('tema-oscuro');
+    }
+
+    body.classList.remove('fuente-small', 'fuente-medium', 'fuente-large');
+    body.classList.add(`fuente-${preferencias.tamanoFuente}`);
+
+    if (preferencias.fondoImagenUrl) {
+        body.style.backgroundImage = `url('${preferencias.fondoImagenUrl}')`;
+        body.style.backgroundSize = 'cover';
+        body.style.backgroundRepeat = 'no-repeat';
+        body.style.backgroundPosition = 'center center';
+        body.style.backgroundAttachment = 'fixed';
+    } else {
+        body.style.backgroundImage = 'none';
+    }
+
+    if (tituloPrincipalElement) {
+        tituloPrincipalElement.style.backgroundColor = preferencias.logoTitleContainerColor || 'transparent';
+    }
+}
 
 async function compressImage(imageFile) {
     if (!imageCompression) {
@@ -622,10 +685,13 @@ window.iniciarGeneracionQRAsincrona = async (data) => {
             window.qrDataUrlParaDescarga = finalQrDataURL;
             window.toggleDescargaButton(true);
 
-            // 2. 🛑 TRAS ÉXITO: MANTENER DESHABILITADO 🛑
+            // 2. ✅ TRAS ÉXITO: Re-habilitar el botón y activar el flag.
+            // Esto permite que el siguiente clic muestre la alerta en lugar de no hacer nada.
+            qrGenerado = true;
             if (generateQrBtn) {
-                generateQrBtn.disabled = true;
-                //generateQrBtn.textContent = 'QR Generado'; 
+                generateQrBtn.disabled = false;
+                generateQrBtn.classList.remove('bg-gray-400', 'cursor-not-allowed');
+                generateQrBtn.classList.add('bg-green-500', 'hover:bg-green-600');
             }
             
             Swal.fire('¡QR Generado!', result.message, 'success');
@@ -664,12 +730,35 @@ window.iniciarGeneracionQRAsincrona = async (data) => {
 };
 
 window.guardarVisitaYGenerarQR = async () => {
+    // ⭐️ NUEVA VALIDACIÓN: Si ya se generó un QR, mostrar alerta y detener.
+    if (qrGenerado) {
+        mostrarAlerta({
+            title: 'Acción Requerida',
+            text: 'Para crear otro QR, primero debes hacer clic en el botón "Crear Otro QR" (el ícono de rehacer).',
+            icon: 'info'
+        });
+        return;
+    }
+
     const fechaRegistro = fechaRegistroInput.value;
     const nombreVisitante = document.getElementById('nombreVisitante').value;
     const diaVisita = diaVisitaInput.value;
-    const placas = placasInput.value; 
-    const modelo = modeloInput.value; 
-    const color = colorInput.value;   
+
+    const esVisitaVehicular = tipoVisitaVehiculoInput.checked;
+    let placas = '';
+    let modelo = '';
+    let color = '';
+
+    if (esVisitaVehicular) {
+        placas = placasInput.value.trim();
+        modelo = modeloInput.value.trim();
+        color = colorInput.value.trim();
+
+        if (!placas || !modelo || !color) {
+            mostrarAlerta({ title: 'Datos Faltantes', text: 'Para visitas en vehículo, los campos Placas, Modelo y Color son obligatorios.', icon: 'warning' });
+            return;
+        }
+    }
 
     // 2. Obtener la DataURL Base64 de la foto del Residente
     // La fuente de verdad para el Base64 final debe ser el input oculto
@@ -830,6 +919,8 @@ function resetFormAndQrDisplay(showAlert = true) {
 }
 */
 function resetFormAndQrDisplay(showAlert = true) {
+    // ⭐️ Resetear el flag para permitir una nueva generación de QR
+    qrGenerado = false;
     
     // ⭐️ Nuevo Paso 0: Referencia al Botón de Generar QR y Resetear su Estado ⭐️
     const generateQrBtn = document.getElementById('generateQrBtn');
@@ -859,6 +950,9 @@ function resetFormAndQrDisplay(showAlert = true) {
     
     window.qrDataUrlParaDescarga = null;
     toggleDescargaButton(false);
+
+    // ⭐️ CORRECCIÓN: Llamar a la función que ajusta la visibilidad de los campos del vehículo.
+    toggleCamposVehiculo();
     
     // 2. Limpiar el estado de la Foto y la Cámara
     stopCamera(); 
@@ -866,10 +960,17 @@ function resetFormAndQrDisplay(showAlert = true) {
     capturedResidenteBlob = null; // LIMPIEZA ADICIONAL DE LA VARIABLE GLOBAL
     
     // 🔴 Ocultar elementos de previsualización y limpiar inputs ocultos
-    if (residentePhotoPreview) residentePhotoPreview.style.display = 'none';
-    if (residenteCameraPreview) residenteCameraPreview.style.display = 'none';
+    if (residentePhotoPreview) {
+        residentePhotoPreview.style.display = 'none';
+        residentePhotoPreview.removeAttribute('src'); // ⭐️ CORRECCIÓN: Asegura que la imagen se elimine visualmente.
+    }
+    if (residenteCameraPreview) {
+        residenteCameraPreview.style.display = 'none';
+        residenteCameraPreview.srcObject = null;
+    }
     if (residentePhotoDataURLInput) residentePhotoDataURLInput.value = ''; 
     if (idResidenteFileNameDisplay) idResidenteFileNameDisplay.textContent = 'Ningún archivo/foto seleccionada.'; // LIMPIEZA DE TEXTO
+    if (idResidenteFotoInput) idResidenteFotoInput.value = ''; // ⭐️ CORRECCIÓN: Limpieza explícita del input de archivo.
 
     // 🔴 Reestablecer estado visual de los botones de cámara/selección
     if (captureResidentePhotoButton) captureResidentePhotoButton.style.display = 'none';
@@ -924,8 +1025,11 @@ function initializeDomElements() {
     placasInput = document.getElementById('placas');
     modeloInput = document.getElementById('modelo');
     colorInput = document.getElementById('color');
+    tipoVisitaVehiculoInput = document.getElementById('tipoVisitaVehiculo');
+    tipoVisitaPieInput = document.getElementById('tipoVisitaPie');
+    camposVehiculoContainer = document.getElementById('camposVehiculo');
 
-    if (!startResidenteCameraButton || !captureResidentePhotoButton || !idResidenteFotoInput || !residentePhotoPreview || !qrCodeContainer || !btnFlotanteDescargar || !btnFlotanteNuevoQR || !qrForm || !fechaRegistroInput || !diaVisitaInput) {
+    if (!startResidenteCameraButton || !captureResidentePhotoButton || !idResidenteFotoInput || !residentePhotoPreview || !qrCodeContainer || !btnFlotanteDescargar || !btnFlotanteNuevoQR || !qrForm || !fechaRegistroInput || !diaVisitaInput || !tipoVisitaVehiculoInput || !tipoVisitaPieInput || !camposVehiculoContainer) {
          console.error("Faltan elementos críticos del DOM (botones flotantes, inputs o previsualización).");
          mostrarAlerta('Error de Inicialización', 'Faltan elementos HTML clave para la cámara.', 'error');
          return false;
@@ -935,6 +1039,18 @@ function initializeDomElements() {
     stopResidenteCameraButton.style.display = 'none';
 
     return true;
+}
+
+function toggleCamposVehiculo() {
+    if (tipoVisitaPieInput.checked) {
+        camposVehiculoContainer.style.display = 'none';
+        // Limpiar valores por si acaso
+        placasInput.value = '';
+        modeloInput.value = '';
+        colorInput.value = '';
+    } else {
+        camposVehiculoContainer.style.display = 'block';
+    }
 }
 
 function setupEventListeners() {
@@ -955,6 +1071,10 @@ function setupEventListeners() {
     
     // Maneja la selección de archivo (input hidden)
     idResidenteFotoInput.addEventListener('change', handleFileSelect);
+
+    // Manejo de tipo de visita (vehículo/a pie)
+    tipoVisitaVehiculoInput.addEventListener('change', toggleCamposVehiculo);
+    tipoVisitaPieInput.addEventListener('change', toggleCamposVehiculo);
 
     // 3. Evento principal de envío de datos
     
@@ -1013,7 +1133,11 @@ function setupEventListeners() {
         // Camino 2: Botón 'Atrás' del navegador
         console.log("Detectado intento de ir atrás. Mandando a llamar a volverMenuCallback.");
         manejarSesionCerrada(); 
+        sessionManager.manejarSesionCerrada(); 
     });
+
+    // Llamada inicial para establecer la visibilidad correcta de los campos del vehículo
+    toggleCamposVehiculo();
 
 }
 
@@ -1021,9 +1145,19 @@ function setupEventListeners() {
 // 5. LÓGICA DE AUTENTICACIÓN (Punto de entrada)
 // =======================================================
 
-onAuthStateChanged(auth, async (user) => {
+onAuthStateChanged(auth, (user) => {
     if (user) {
         currentUserId = user.uid;
+        sessionManager.registrarSesionActiva(user.uid);
+
+        if (timerDisplay) {
+            const callbackCierre = () => sessionManager.desloguearUsuario('cierre_por_inactividad');
+            sessionManager.iniciarTemporizador(timerDisplay.id, callbackCierre);
+            document.addEventListener('mousemove', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, callbackCierre));
+            document.addEventListener('keydown', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, callbackCierre));
+        }
+
+        registrarLog('Residente', 'SESION_ACTIVA_QR', `Sesión activa para el usuario ${user.uid} en Generación QR.`);
         console.log("Usuario autenticado:", currentUserId);
     } else {
         console.log("No hay usuario autenticado, iniciando sesión anónima...");
@@ -1035,7 +1169,19 @@ onAuthStateChanged(auth, async (user) => {
             registrarLog(`Fallo en autenticación anónima: ${error.message}`, 'fatal');
             mostrarAlerta('Error de Autenticación', `No se pudo iniciar sesión en Firebase: ${error.message}`, 'error');
         });
+        signInAnonymously(auth)
+            .then(() => {
+                registrarLog('Sistema', 'LOGIN_ANONIMO_QR', 'Iniciando sesión anónima para generación de QR.');
+            })
+            .catch((error) => {
+                console.error("Error al iniciar sesión anónima:", error);
+                registrarLog(`Fallo en autenticación anónima: ${error.message}`, 'fatal');
+                mostrarAlerta('Error de Autenticación', `No se pudo iniciar sesión en Firebase: ${error.message}`, 'error');
+            });
     }
+
+    // Aplicar preferencias de interfaz al cargar el DOM o cambiar de usuario
+    aplicarPreferencias(obtenerPreferenciasActuales());
 
     // Configura los eventos del DOM después de la autenticación
     setupEventListeners();

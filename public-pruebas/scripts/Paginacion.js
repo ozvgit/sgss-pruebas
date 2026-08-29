@@ -11,8 +11,9 @@ export const ELEMENTOS_POR_TIPO = {
     parametros: 2,
     logs:10,
     residentes: 10,
-    estatus: 1,
-    reporte: 10
+    estatus: 3,
+    reporte: 10,
+    usuarios:3
 };
 
 // Exportar un valor por defecto si no se especifica un tipo, por ejemplo, para ventas

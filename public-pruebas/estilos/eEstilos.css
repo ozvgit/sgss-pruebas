@@ -1058,6 +1058,31 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     box-shadow: 0 0 15px rgba(80, 80, 255, 0.6); /* More intense glow on hover */
 }
 
+.floating-button.btn-logout {
+    background-color: rgba(220, 53, 69, 0.8); /* Rojo de advertencia (Bootstrap's danger color) */
+    box-shadow: 0 0 15px rgba(220, 53, 69, 0.5); /* Resplandor rojo */
+}
+
+.floating-button.btn-logout:hover {
+    background-color: rgba(220, 53, 69, 1); /* Rojo más sólido al pasar el ratón */
+    box-shadow: 0 0 20px rgba(220, 53, 69, 0.8); /* Resplandor más intenso */
+}
+
+.floating-button.btn-change-zone {
+    background-color: #ff9800; /* Naranja o un color distintivo */
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    transition: background-color 0.3s ease;
+}
+
+.floating-button.btn-change-zone:hover {
+    background-color: #fb8c00;
+}
+
 footer {
     margin-top: 40px;
     padding: 20px;
@@ -1408,6 +1433,16 @@ body.tema-oscuro .no-results-message {
     cursor: not-allowed;
     box-shadow: none;
     transform: none;
+}
+
+/* --- CONTENEDOR RESPONSIVO PARA TABLAS (Scroll Horizontal) --- */
+/* IMPORTANTE: Envuelve tu tabla <table id="tablaReporteVisitas"> en un <div class="report-table-container"> */
+.report-table-container {
+    width: 100%;
+    overflow-x: auto; /* Habilita el scroll horizontal si la tabla excede el ancho */
+    -webkit-overflow-scrolling: touch; /* Scroll suave en iOS */
+    margin-bottom: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.1); /* Borde sutil opcional */
 }
 
 #tablaReporteVisitas {
@@ -1872,6 +1907,120 @@ body.tema-oscuro .no-results-message {
     /* Ocultar tooltips en móviles para ahorrar espacio (Opcional) */
     .floating-actions-container .btn-floating::before {
         content: none;
+    }
+
+    /* Ajustes de fuente y espaciado para la tabla en móviles */
+    #tablaReporteVisitas th, 
+    /* --- DISEÑO DE TARJETAS PARA REPORTE EN MÓVILES (Card View) --- */
+    /* Transforma la tabla en tarjetas individuales para mejor lectura */
+
+    /* 1. Ocultar encabezados de la tabla original */
+    #tablaReporteVisitas thead {
+        display: none;
+    }
+
+    /* 2. Ajustar tabla para que ocupe el espacio y se comporte como bloques */
+    #tablaReporteVisitas, 
+    #tablaReporteVisitas tbody, 
+    #tablaReporteVisitas tr, 
+    #tablaReporteVisitas td {
+        font-size: 0.8em; /* Texto más pequeño para ver más datos */
+        padding: 6px 4px; /* Menos relleno */
+        display: block;
+        width: 100%;
+    }
+
+    #tablaReporteVisitas {
+        min-width: 100%; /* Quitar el min-width de escritorio */
+    }
+
+    /* 3. Estilo de Tarjeta para cada Fila (TR) */
+    #tablaReporteVisitas tr {
+        margin-bottom: 20px;
+        background-color: rgba(0, 0, 50, 0.4); /* Fondo oscuro acorde al tema */
+        border: 1px solid rgba(0, 191, 255, 0.3); /* Borde azul neón sutil */
+        border-radius: 10px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        overflow: hidden; /* Para que el header no se salga de los bordes */
+        cursor: pointer; /* Indicar que es interactivo */
+    }
+
+    /* 4. Estilo de Celdas (Pares Clave-Valor) */
+    #tablaReporteVisitas td {
+        display: flex;
+        justify-content: space-between; /* Etiqueta a la izq, Valor a la der */
+        align-items: center;
+        text-align: right !important; /* Forzar alineación a la derecha para el valor */
+        padding: 12px 15px;
+        border: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 0.95em;
+        color: #E0FFFF;
+    }
+
+    #tablaReporteVisitas td:last-child {
+        border-bottom: none;
+    }
+
+    /* 5. Etiquetas (Labels) simuladas con CSS usando ::before */
+    #tablaReporteVisitas td::before {
+        content: attr(data-label); /* Fallback */
+        font-weight: bold;
+        text-align: left;
+        color: #ADD8E6; /* Azul claro para las etiquetas */
+        flex-basis: 50%;
+    }
+
+    /* Asignación manual de etiquetas basada en el orden de columnas */
+    #tablaReporteVisitas td:nth-of-type(2)::before { content: "QR Usados:"; }
+    #tablaReporteVisitas td:nth-of-type(3)::before { content: "QR Sin Uso:"; }
+    #tablaReporteVisitas td:nth-of-type(4)::before { content: "QR En Proceso:"; }
+    #tablaReporteVisitas td:nth-of-type(5)::before { content: "QR Programados:"; }
+    #tablaReporteVisitas td:nth-of-type(6)::before { content: "Total General:"; color: #00FFFF; }
+
+    /* 6. Tratamiento Especial para la Primera Columna (Nombre del Residente) */
+    /* La convertimos en el "Encabezado" de la tarjeta */
+    #tablaReporteVisitas td:nth-of-type(1) {
+        text-align: center !important;
+        background-color: rgba(0, 191, 255, 0.2); /* Fondo azulado */
+        color: #FFFFFF;
+        font-size: 1.1em;
+        font-weight: bold;
+        padding: 15px;
+        text-shadow: 0 0 5px rgba(0, 191, 255, 0.8);
+        display: block;
+        position: relative; /* Para el icono de flecha */
+    }
+    
+    /* Ocultar label en el encabezado de nombre */
+    #tablaReporteVisitas td:nth-of-type(1)::before {
+        display: none;
+    }
+
+    /* --- LÓGICA DE ACORDEÓN (COLLAPSIBLE) --- */
+    
+    /* 1. Ocultar detalles por defecto (Columnas 2, 3, 4, 5) */
+    #tablaReporteVisitas td:nth-of-type(2),
+    #tablaReporteVisitas td:nth-of-type(3),
+    #tablaReporteVisitas td:nth-of-type(4),
+    #tablaReporteVisitas td:nth-of-type(5) {
+        display: none;
+    }
+
+    /* 2. Mostrar detalles cuando está expandido */
+    #tablaReporteVisitas tr.expanded td {
+        display: flex; /* Restaurar visualización */
+    }
+
+    /* 3. Indicador de flecha en el nombre */
+    #tablaReporteVisitas td:nth-of-type(1)::after {
+        content: '▼'; /* Flecha abajo */
+        float: right;
+        transition: transform 0.3s ease;
+    }
+
+    #tablaReporteVisitas tr.expanded td:nth-of-type(1)::after {
+        transform: rotate(180deg); /* Girar flecha al expandir */
     }
 }
 

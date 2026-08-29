@@ -1,0 +1,352 @@
+/* Estilos generales del body y contenedores */
+body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background-color: #0d1217; /* Fondo oscuro casi negro */
+    color: #e0ffff; /* Color de texto general claro */
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.contenedor { /* Este es tu nuevo div que contiene el h1 principal */
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    padding: 20px 0;
+    color: rgb(7, 5, 5); /* Esto es el color general del texto dentro del .contenedor */
+    text-align: center;
+    width: 100%;
+    height: 150px; /* Mantén la altura o ajústala según necesites para el espacio del título */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-bottom: 1px solid #ccc; /* Línea de separación, si aún la quieres */
+    background-color: transparent;
+}
+
+.contenedor h1#tituloPrincipal {
+    color: #0918eb; /* Azul brillante para el texto principal */
+    background-color: transparent;
+    text-shadow:
+        0 0 5px #00FFFF,   /* Sombra más cercana, cian */
+        0 0 10px #00FFFF,  /* Sombra un poco más difusa */
+        0 0 15px #00FFFF,  /* Sombra aún más difusa */
+        0 0 20px rgba(0, 255, 255, 0.7); /* Halo más grande y suave */
+    font-family: 'Arial Black', sans-serif;
+    font-size: 2.2em; /* Ajusta el tamaño según necesites, un poco más grande */
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin: 0;
+    text-align: center;
+}
+
+h1 {
+    color: white; /* Para otros h1 */
+    font-weight: bold;
+    background-color: transparent;
+    text-align: center;
+    padding: 5px 10px;
+    margin-bottom: 15px;
+    display: inline-block;
+}
+
+h2 {
+    color: rgb(12, 0, 0); /* Para otros h2 */
+    font-weight: bold;
+    background-color: transparent;
+    text-align: center;
+    padding: 5px 10px;
+    margin-bottom: 15px;
+    display: inline-block;
+}
+
+.main-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* --- ESTILOS DEL MENÚ TRON --- */
+
+/* Contenedor del menú principal (tu #menu-container) */
+#menu-container {
+    background-color: rgba(0, 0, 0, 0.7); /* Black with 70% opacity */
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    max-width: 600px; /* Max width for the info box */
+    width: 90%;
+    margin: 20px auto; /* Centers the container horizontally */
+    text-align: center;
+    border: 1px solid rgba(0, 255, 255, 0.3); /* Subtle Tron border */
+}
+
+#menu-container h1,
+#menu-container h2,
+#menu-container p,
+#menu-container span,
+.menu-logo {
+    color: white; /* Ensure text within this container is white */
+}
+.menu-logo {
+    max-width: 100px;
+    height: auto;
+    margin-bottom: 10px;
+    border-radius: 5px;
+}
+#fcmTokenContainer {
+    text-align: left;
+}
+#fcmTokenDisplay {
+    word-break: break-all; /* Ensures long tokens wrap */
+}
+
+/* --- Main Navigation (Tron Menu - inserted into #menu) --- */
+#main-navigation.tron-menu {
+    background-color: transparent;
+    box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
+    border: 1px solid #00FFFF;
+    padding: 0;
+    width: 100%;
+    margin-top: 20px;
+    border-radius: 8px;
+    overflow: hidden; /* Crucial para las sombras y bordes */
+}
+
+/* UNIFICADO: Menú vertical tipo acordeón para TODAS las pantallas */
+#main-navigation.tron-menu ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: block; /* Asegura que los elementos <li> se apilan verticalmente */
+}
+
+/* 💥 REGLA FINAL: Fuerza CERO margen y relleno vertical entre los módulos principales */
+#main-navigation.tron-menu > ul > li {
+    /* * Las siguientes dos propiedades SOBRESCRIBEN cualquier margen o padding 
+     * vertical que pueda estar siendo aplicado por otras reglas.
+     */
+    margin: 0 !important; 
+    padding: 0 !important; 
+    
+    display: block;
+    position: relative;
+    /* Las propiedades de transición, fuente, etc., se mantienen */
+}
+/* Ocultar el encabezado del menú (si no lo necesitas en el modo apilado universal) */
+#main-navigation .menu-header {
+    display: none; /* Oculta el encabezado del menú en todas las vistas */
+}
+
+
+/* --- Menu Item (Elementos <li>, tanto de nivel superior como anidados) --- */
+.tron-menu .menu-item {
+    position: relative;
+    font-weight: 600;
+    font-size: 1.1em;
+    padding: 0;
+    transition: background-color 0.3s ease, box-shadow 0.3s ease;
+    margin: 0;
+    display: block; /* Asegura que los ítems se apilen y no floten */
+    float: none; /* Contrarresta posibles floats heredados */
+    clear: both; /* Para limpiar floats de otras reglas si los hubiera */
+}
+
+/* Áreas clicables dentro de los elementos de menú (<a> y <span>) */
+.tron-menu .menu-item > a,
+.tron-menu .menu-item > span {
+    display: flex; /* Usamos flex para alinear texto y flecha */
+    justify-content: space-between; /* Texto a la izquierda, flecha a la derecha */
+    align-items: center; /* Centra verticalmente */
+    padding: 2px 20px; /* Ajustado padding horizontal para mejor área clicable */
+    text-decoration: none;
+    color: #00FFFF;
+    position: relative;
+    z-index: 1; /* Para asegurar que el texto/ícono estén por encima de cualquier fondo */
+    transition: color 0.3s ease, background-color 0.3s ease;
+    cursor: pointer; /* Indica que es clicable */
+    border-bottom: 1px solid rgba(0, 255, 255, 0.1); /* Separador para ítems */
+}
+
+#main-navigation.tron-menu > ul > li:last-child > span,
+#main-navigation.tron-menu > ul > li:last-child > a {
+    border-bottom: none !important; 
+}
+
+/* Estados de hover y active para los elementos de menú */
+.tron-menu .menu-item:hover > a,
+.tron-menu .menu-item:hover > span {
+    background-color: rgba(26, 26, 58, 0.5);
+    color: #E0FFFF;
+    box-shadow: inset 0 0 15px rgba(0, 255, 255, 0.6);
+}
+/* Clase 'active' aplicada por JavaScript al hacer clic */
+.tron-menu .menu-item.active > a,
+.tron-menu .menu-item.active > span {
+    background-color: rgba(26, 26, 58, 0.7);
+    color: #E0FFFF;
+    box-shadow: inset 0 0 15px rgba(0, 255, 255, 0.8);
+}
+
+/* --- Íconos del menú --- */
+/* Los íconos ya están dentro de <a> o <span>, así que no necesitan margin-left */
+.tron-menu .menu-icon {
+    font-size: 0.7em; /* Mantener tamaño pequeño */
+    transition: transform 0.3s ease; /* Para la rotación */
+    margin-left: 8px; /* Pequeño margen para separar del texto */
+}
+
+
+/* Rotar íconos al expandir/colapsar (controlado por la clase 'active') */
+/* Si usas fa-chevron-down en el elemento principal */
+.tron-menu .menu-item.active > span .fa-chevron-down,
+.tron-menu .menu-item.active > a .fa-chevron-down {
+    transform: rotate(180deg);
+}
+/* Si usas fa-chevron-right en el elemento principal con submenú (acordeón vertical) */
+.tron-menu .menu-item.active > span .fa-chevron-right,
+.tron-menu .menu-item.active > a .fa-chevron-right {
+    transform: rotate(90deg); /* Rota 90 grados para apuntar hacia abajo/arriba */
+}
+
+
+/* --- Submenús (<ul> con clase .submenu) --- */
+/* Estado inicial (oculto) - ESTO ES CRÍTICO */
+.tron-menu .submenu {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    
+    /* Propiedades para ocultar y animar */
+    max-height: 0; /* Su altura es cero cuando está oculto */
+    overflow: hidden; /* Esconde cualquier contenido que desborde */
+    opacity: 0;        /* Completamente transparente */
+    visibility: hidden; /* Oculto de lectores de pantalla y clics */
+    pointer-events: none; /* Asegura que no sea interactivo cuando está oculto */
+
+    /* La transición DEBE incluir todas las propiedades que cambiarán */
+    transition: max-height 0.4s ease-out, opacity 0.4s ease-out, visibility 0.4s ease-out;
+
+    /* Estilos para modo acordeón (aplicables a todas las vistas) */
+    position: static; /* Se comporta como un elemento normal, apilándose */
+    background-color: rgba(0, 0, 0, 0.5); /* Fondo para submenús en modo acordeón */
+    min-width: auto; /* Ancho automático, no fijo */
+    box-shadow: none; /* Sin sombra extra en modo acordeón */
+    border: none; /* Sin borde extra en modo acordeón */
+    border-radius: 0; /* Sin bordes redondeados específicos */
+    left: auto; /* Restablecer para evitar conflictos */
+    top: auto;  /* Restablecer para evitar conflictos */
+    z-index: auto; /* Z-index automático en el flujo normal */
+}
+
+/* Estado 'active' (visible) - ESTO ES CRÍTICO */
+.tron-menu .menu-item.active > .submenu {
+    max-height: 1000px; /* <--- Altura generosa para asegurar que todo el contenido sea visible */
+    opacity: 1;
+    visibility: visible; /* Hacer visible */
+    background-color: rgba(0, 0, 0, 0.6); /* Fondo visible, puedes ajustar el color */
+    border-top: 1px solid rgba(0, 255, 255, 0.2); /* Borde superior para submenús expandidos */
+    pointer-events: auto; /* Permitir interacciones de ratón/táctil */
+}
+
+/* Estilos de los ítems dentro de los submenús */
+.tron-menu .submenu li {
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid rgba(0, 255, 255, 0.05);
+}
+.tron-menu .submenu li:last-child {
+    border-bottom: none;
+}
+
+.tron-menu .submenu a,
+.tron-menu .submenu span {
+    display: block;
+    color: #C0FFFF;
+    padding: 5px 20px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.2s ease, color 0.2s ease;
+    line-height: 1.2;
+}
+
+.tron-menu .submenu a:hover,
+.tron-menu .submenu span:hover {
+    background-color: rgba(32, 32, 64, 0.5);
+    color: white;
+}
+
+/* --- Submenús anidados (<ul> con clase .nested-submenu) --- */
+/* Comportamiento por defecto (acordeón anidado) */
+.tron-menu .submenu.nested-submenu {
+    padding-left: 15px; /* Indentación visual para submenús anidados */
+    background-color: rgba(0, 0, 0, 0.7); /* Un poco más oscuro para la jerarquía */
+    border-top: 1px dashed rgba(0, 255, 255, 0.2); /* Separador visual sutil */
+}
+
+/* Posicionamiento del ícono dentro de los submenús anidados */
+.tron-menu .submenu .menu-item.has-submenu > span .menu-icon {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+/* --- Estilos para el botón flotante --- */
+.btn-flotante {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background-color: #808080;
+    color: black;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 16px;
+    transition: background-color 0.3s ease;
+    z-index: 1000;
+}
+
+.btn-flotante i {
+    margin-right: 5px;
+}
+
+.btn-flotante:hover {
+    background-color: #007bff;
+}
+
+.btn-flotante.hover-rojo-transparente:hover {
+    background-color: rgba(81, 146, 231, 0.5);
+}
+
+.btnVolver {
+    background-color: #0d09f8;
+    color: white;
+}
+
+/* --- Estilos para la bienvenida con logo --- */
+.bienvenida-con-logo {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    justify-content: center;
+    margin-bottom: 20px;
+}
+
+.menu-logo {
+    width: 50px;
+    height: auto;
+}
+
+#bienvenidaUsuario {
+    margin: 0;
+    text-align: left;
+}
+

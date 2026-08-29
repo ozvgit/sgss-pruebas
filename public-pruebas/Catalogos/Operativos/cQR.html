@@ -16,11 +16,10 @@
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
-
     <div class="main-container">
-        
+                <h1 style="text-align: center; display: block; width: 100%;">Generación de Códigos QR</h1>
+                <p  style="text-align: center;">Sesión restante: <span id="timer-value">0:00</span></p>
         <section id="seccion-crud">
-            <h1>Generación de Códigos QR</h1>
  
             <form class="crud-form-container" id="formularioCRUD" style="display: block;">
                 <h2>Datos de la Visita</h2>
@@ -40,26 +39,38 @@
                     <input type="date" id="diaVisita" required>
                 </div>
                 
-                <h3>Datos del Vehículo (Opcional)</h3>
-                
                 <div class="form-group">
-                    <label for="placas">Placas:</label>
-                    <input type="text" id="placas" placeholder="Ej: ABC-1234">
+                    <label>Tipo de Visita:</label>
+                    <div class="radio-group" style="display: flex; gap: 20px; align-items: center;">
+                        <input type="radio" id="tipoVisitaVehiculo" name="tipoVisita" value="vehiculo" checked>
+                        <label for="tipoVisitaVehiculo" style="margin-right: 10px;">Vehículo</label>
+                        <input type="radio" id="tipoVisitaPie" name="tipoVisita" value="pie">
+                        <label for="tipoVisitaPie">A Pie</label>
+                    </div>
                 </div>
-                
-                <div class="form-group">
-                    <label for="modelo">Modelo:</label>
-                    <input type="text" id="modelo" placeholder="Ej: Nissan Sentra">
-                </div>
-                
-                <div class="form-group">
-                    <label for="color">Color:</label>
-                    <input type="text" id="color" placeholder="Ej: Rojo">
+
+                <div id="camposVehiculo">
+                    <h3>Datos del Vehículo</h3>
+                    
+                    <div class="form-group">
+                        <label for="placas">Placas:</label>
+                        <input type="text" id="placas" placeholder="Ej: ABC-1234">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="modelo">Modelo:</label>
+                        <input type="text" id="modelo" placeholder="Ej: Nissan Sentra">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="color">Color:</label>
+                        <input type="text" id="color" placeholder="Ej: Rojo">
+                    </div>
                 </div>
                 
                 <div class="photo-section form-group">
                     <label class="text-gray-700 text-sm font-bold text-left">Foto ID Residente:</label>
-                    
+
                     <img id="residentePhotoPreview" 
                         style="width: 100%; max-height: 250px; margin: 10px auto; border-radius: 5px; object-fit: cover; display: none;" 
                         alt="Previsualización de foto de residente">          
@@ -124,6 +135,6 @@
         <input type="file" id="idResidenteFoto" accept="image/*" class="hidden" style="display: none;" >
     </div>
 
-    <script type="module" src="./sQR.js"></script> 
+    <script type="module" src="/js/sQR"></script> 
 </body>
 </html>

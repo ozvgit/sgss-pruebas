@@ -2,24 +2,19 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
 import { getDatabase, ref, push, set, onValue, update, remove, query, orderByChild, equalTo, get, child } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
-import { firebaseConfig } from '../scripts/sConfig.js'; // Importa la configuración de Firebase
+import { firebaseConfig } from '../../scripts/sConfig.js'; // Importa la configuración de Firebase
 const app = initializeApp(firebaseConfig); // Inicializa la app de Firebase
 const auth = getAuth(app); // Obtiene la instancia de autenticación
 const database = getDatabase(app); // Obtiene la instancia de Realtime Database
-import {
-    obtenerIdSesion,
-    manejarSesionCerrada,
-    iniciarTemporizador,
-    actualizarActividadUsuario,
-    desloguearUsuario
-} from '../../../scripts/sesionManager.js';
+import { sessionManager } from '../../scripts/sesionManager.js';
+import { interfaceImages } from '../../scripts/mainUI.js';
 import {
     reiniciarPaginacionPorTipo,
     obtenerPaginaDeDatos,
     avanzarPagina,
     retrocederPagina
-} from '../scripts/Paginacion.js'; // Asegúrate de que la ruta sea correcta si es '../Ventas/Paginacion.js'
-import { mostrarAlerta, cerrarAlerta } from '../scripts/sUtils.js';
+} from '../../scripts/Paginacion.js'; // Asegúrate de que la ruta sea correcta si es '../Ventas/Paginacion.js'
+import { mostrarAlerta, cerrarAlerta } from '../../scripts/sUtils.js';
 
 // 2. Referencias al DOM
 //Titulo
@@ -71,6 +66,7 @@ export let estatusDisponiblesCatalogo = []; // Array de { id, descripcion }
 const ENCABEZADOS_REQUERIDOS_ = ['clave', 'nombre', 'estatus'];
 // Promesa para asegurar que los estatus se carguen una sola vez
 let estatusLoadingPromise = null;
+const defaultBackgroundUrl = interfaceImages.length > 0 ? interfaceImages[0].url : '';
 
 
 function obtenerPreferenciasActuales() {
@@ -94,7 +90,7 @@ function getDefaultPreferences() {
         tamanoFuente: 'medium',
         mostrarNotificaciones: true,
         // URL de la imagen de fondo por defecto
-        fondoImagenUrl: 'https://firebasestorage.googleapis.com/v0/b/graduaciones-maxxicolor.firebasestorage.app/o/imagenesEmpresa%2Ffondo1.jpg?alt=media&token=a6a755c4-d4f3-4180-827c-b31bea8d20d7',
+        fondoImagenUrl: defaultBackgroundUrl,
         // Color del contenedor del logo/título por defecto
         logoTitleContainerColor: 'transparent'
     };
@@ -791,61 +787,20 @@ document.addEventListener('DOMContentLoaded', () => {
  
     onAuthStateChanged(auth, async (user) => {
         if (user) {
+            uidCreadorActual = user.uid;
+            console.log('UID del usuario actual ():', uidCreadorActual);
+
             // =========================================================================
             // === LÓGICA DE SESIÓN Y SEGURIDAD ===
             // =========================================================================
-            const miSesionId = obtenerIdSesion();
-            localStorage.setItem('sesionId', miSesionId);
+            sessionManager.registrarSesionActiva(user.uid);
 
-            try {
-                // Obtener todas las sesiones existentes para este usuario
-                const sesionesRef = ref(database, 'sesiones');
-                const sesionesSnapshot = await get(sesionesRef);
-                let sesionesUsuario = [];
-
-                if (sesionesSnapshot.exists()) {
-                    sesionesSnapshot.forEach((childSnapshot) => {
-                        if (childSnapshot.val() === user.uid) {
-                            sesionesUsuario.push(childSnapshot.key);
-                        }
-                    });
-                }
-
-                // Eliminar sesiones anteriores y registrar la nueva
-                await Promise.all(sesionesUsuario.map(async (sesionId) => {
-                    if (sesionId !== miSesionId) {
-                        const sesionRef = ref(database, `sesiones/${sesionId}`);
-                        await remove(sesionRef);
-                    }
-                }));
-
-                // Registra la sesión actual en la base de datos
-                await set(ref(database, `sesiones/${miSesionId}`), user.uid);
-                console.log("Sesión registrada en la base de datos con ID:", miSesionId);
-
-                // Listener para el cierre de sesión
-                onValue(ref(database, `sesiones/${miSesionId}`), (snapshot) => {
-                    if (!snapshot.exists()) {
-                        console.log("Sesión eliminada. Cerrando sesión...");
-                        manejarSesionCerrada();
-                    }
-                });
-
-                // Iniciar o reiniciar el temporizador de inactividad
-                iniciarTemporizador(timerDisplay.id, () => desloguearUsuario());
-                // Agrega los listeners de actividad
-                document.addEventListener('mousemove', actualizarActividadUsuario);
-                document.addEventListener('keydown', actualizarActividadUsuario);
-
-
-            } catch (error) {
-                console.error('Error durante la inicialización de la sesión o la llamada a Cloud Function:', error);
-                await desloguearUsuario(); // Desloguear si hay un problema crítico
-                return;
+            if (timerDisplay) {
+                const callbackCierre = () => sessionManager.desloguearUsuario('cierre_por_inactividad');
+                sessionManager.iniciarTemporizador(timerDisplay.id, callbackCierre);
+                document.addEventListener('mousemove', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, callbackCierre));
+                document.addEventListener('keydown', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, callbackCierre));
             }
-
-            uidCreadorActual = user.uid;
-            console.log('UID del usuario actual ():', uidCreadorActual);
 
             cargarEstatusCatalogo().then(() => {
                 llenarFiltrosEstatus(); // Llenar los selects de estatus una vez cargados
@@ -855,6 +810,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             uidCreadorActual = null;
             console.log('Usuario no autenticado ().');
+            sessionManager.manejarSesionCerrada();
          }
     });
 
@@ -894,5 +850,3 @@ document.addEventListener('DOMContentLoaded', () => {
 
     });
 });
-
-

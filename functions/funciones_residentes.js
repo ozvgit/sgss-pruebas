@@ -2,6 +2,8 @@ const admin = require("firebase-admin");
 const db = admin.database();
 const cors = require('cors')({origin: true});
 
+const DEFAULT_PASSWORD = 'sgss.123'; // Contraseña unificada para residentes
+
 /**
  * Módulo para manejar las operaciones CRUD (Crear, Leer, Actualizar, Eliminar)
  * de los residentes a través de una función HTTP (onRequest).
@@ -36,6 +38,90 @@ exports.manejarResidentes = async (request, response) => {
         
         try {
             switch (action) {
+                // FUNCIÓN EN EL BACKEND (Cloud Function: crudResidentes)
+                case 'asignarZonaAdmin':
+                    // 🛑 CORRECCIÓN: Leer el ID de zona directamente de request.body.
+                    // Asumimos que request.body contiene: { action: 'asignarZonaAdmin', zona_habitacional_id: '...' }
+                    // En lugar de usar la variable 'data' extraída del cuerpo, usamos el cuerpo completo.
+                    
+                    // Si tu router de Cloud Function extrae 'data' del cuerpo antes del switch,
+                    // usamos el cuerpo completo para asegurar que no se pierda la zona_habitacional_id
+                    
+                    // Forma más segura para capturar el valor de la zona:
+                    const idDeZona = request.body.zona_habitacional_id;
+                    
+                    // Si tu router aún mantiene la estructura original del payload:
+                    // const idDeZona = (data && data.zona_habitacional_id) || request.body.zona_habitacional_id;
+
+
+                    // 1. Validar la Zona ID
+                    if (!idDeZona) {
+                        return response.status(400).json({ success: false, message: 'ID de zona no proporcionado para la asignación.' });
+                    }
+
+                    // 2. Obtener la referencia al perfil del administrador (en el nodo de usuarios)
+                    const adminRef = db.ref(`sgss/catalogos/usuarios/${uid}`);
+                    
+                    // 3. Crear el objeto de actualización
+                    const updatePayload = { 
+                        // Usamos la variable local 'idDeZona' corregida
+                        zona_habitacional_id: idDeZona, 
+                        fechaActualizacion: admin.database.ServerValue.TIMESTAMP 
+                    };
+
+                    // 4. Ejecutar la actualización en Realtime Database
+                    await adminRef.update(updatePayload);
+
+                    return response.status(200).json({ success: true, message: 'Zona asignada correctamente.' });
+                case 'zonas':
+                    const zonasRef = db.ref('sgss/catalogos/zonas_habitacionales'); // 👈 RUTA CRÍTICA
+                    const zonasSnapshot = await zonasRef.once('value');
+                    
+                    const zonas = [];
+                    if (zonasSnapshot.exists()) {
+                        zonasSnapshot.forEach(childSnapshot => {
+                            zonas.push({
+                                id: childSnapshot.key,
+                                ...childSnapshot.val()
+                            });
+                        });
+                    }
+
+                    // Devolver la lista de zonas, aunque esté vacía
+                    response.status(200).json({ success: true, data: zonas });
+                    return;                
+                
+                case 'listar':
+                    // 1. Obtener la zona habitacional del administrador logueado (uid)
+                    const adminSnapshot = await db.ref(`sgss/catalogos/usuarios/${uid}`).once('value');
+                    if (!adminSnapshot.exists()) {
+                        response.status(404).json({ success: false, message: 'No se encontró la información del administrador.' });
+                        return;
+                    }
+                    const zonaAdminId = adminSnapshot.val().zona_habitacional_id;
+
+                    if (!zonaAdminId || zonaAdminId === 'TBD') {
+                        response.status(400).json({ success: false, message: 'El administrador no tiene una zona asignada.' });
+                        return;
+                    }
+
+                    // 2. Filtrar residentes por zona
+                    const residentesSnapshot = await db.ref('sgss/residentes')
+                        .orderByChild('zona_habitacional_id') 
+                        .equalTo(zonaAdminId)                
+                        .once('value');
+                    
+                    // 3. Formatear y devolver la lista
+                    const residentes = [];
+                    residentesSnapshot.forEach(childSnapshot => {
+                        residentes.push({
+                            id: childSnapshot.key,
+                            ...childSnapshot.val()
+                        });
+                    });
+
+                    response.status(200).json({ success: true, data: residentes });
+                    return;
                 // =========================================================
                 // 2.1. GUARDAR (Crear o Actualizar Residente)
                 // =========================================================
@@ -46,16 +132,23 @@ exports.manejarResidentes = async (request, response) => {
                         return;
                     }
                     
-                    const { clave, nombre, residencia, id_estatus, email } = data; 
+                    const { clave, nombre, residencia, id_estatus, email, qrs_permitidos } = data; 
                     let { password } = data; // La contraseña se toma de 'data' pero se puede modificar
                     const residenteId = id || null; // 'id' debe ser el UID de Auth si es una actualización
                     
+                    let finalQrs = 5;
+                    if (qrs_permitidos !== undefined) {
+                        finalQrs = parseInt(qrs_permitidos, 10);
+                        if (isNaN(finalQrs) || finalQrs < 1 || finalQrs > 20) {
+                            finalQrs = 5; 
+                        }
+                    }
+
                     if (residenteId) {
                         // --- A. ACTUALIZACIÓN (Sincronizada con Auth) ---
-                        
                         // 1. Preparar datos para RTDB
                         const updates = {
-                            clave, nombre, residencia, id_estatus, email,
+                            clave, nombre, residencia, id_estatus, email, qrs_permitidos: finalQrs,
                             actualizadoPor: uid,
                             fechaActualizacion: admin.database.ServerValue.TIMESTAMP
                         };
@@ -110,7 +203,7 @@ exports.manejarResidentes = async (request, response) => {
                         
                         // 🚨 MODIFICACIÓN 1: Asignar Contraseña por Defecto si no existe
                         if (!password) {
-                            password = 'sgss.123'; 
+                            password = DEFAULT_PASSWORD; 
                             console.log(`Advertencia: Usando contraseña por defecto para el email: ${email}`);
                         }
                         
@@ -120,6 +213,22 @@ exports.manejarResidentes = async (request, response) => {
                             return;
                         }
 
+                        // =======================================================
+                        // 🟢 NUEVO: B0. OBTENER ZONA HABITACIONAL DEL ADMINISTRADOR CREADOR
+                        // =======================================================
+                        const adminSnapshot = await db.ref(`sgss/catalogos/usuarios/${uid}`).once('value');
+                        if (!adminSnapshot.exists()) {
+                            response.status(404).json({ success: false, message: 'No se encontró la información del administrador creador.' });
+                            return;
+                        }
+                        
+                        const zonaAdminId = adminSnapshot.val().zona_habitacional_id;
+
+                        if (!zonaAdminId || zonaAdminId === 'TBD') {
+                            response.status(400).json({ success: false, message: 'El administrador no tiene una zona habitacional asignada. No se puede crear el residente.' });
+                            return;
+                        }
+                        // =======================================================
                         // B1. Verificar duplicidad de la clave del residente en RTDB
                         const snapshot = await db.ref('sgss/residentes')
                                                 .orderByChild('clave')
@@ -149,6 +258,7 @@ exports.manejarResidentes = async (request, response) => {
                         let uidAuth;
                         try {
                             const userProps = {
+                                uid: clave,
                                 email: email, 
                                 displayName: nombre,
                                 disabled: false, // Habilitado porque SIEMPRE hay una contraseña
@@ -172,9 +282,10 @@ exports.manejarResidentes = async (request, response) => {
                             residencia: residencia, 
                             id_estatus: id_estatus, 
                             email: email,
+                            qrs_permitidos: finalQrs,
                             creadoPor: uid,
                             fechaCreacion: admin.database.ServerValue.TIMESTAMP,
-                            zona_habitacional_id: 'TBD',
+                            zona_habitacional_id: zonaAdminId ,
                             roles: [
                                 {
                                     key: '-Nvz6XHQFlF_WoInt1aR' 

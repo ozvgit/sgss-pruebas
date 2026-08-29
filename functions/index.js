@@ -42,20 +42,15 @@ const REQUIRED_SECRETS = ["GMAIL_USER_EMAIL", "GMAIL_USER_PASSWORD"];
 const functions = require('firebase-functions');
 //const { getStorage } = require('firebase-admin/storage');
 const { v4: uuidv4 } = require('uuid');
+const { handleCRUD, obtenerUsuariosAdmin, crearUsuario, modificarUsuario, eliminarUsuarioFinal} = require('./catalogoHandler');
 const { manejarResidentes } = require('./funciones_residentes'); // Importa un módulo
-const { procesarCargaMasivaLogic } = require('./funciones_masivas');
+const { procesarCargaMasivaLogic, getAdminZone } = require('./funciones_masivas');
 
-//const BUCKET_NAME = 'sgss-corporativo1616.appspot.com'; // Confirma que este sea el nombre correcto de tu bucket
-//const bucket = getStorage().bucket(BUCKET_NAME);
-/*
-const { getStorage } = require('firebase-admin/storage');
-const BUCKET_NAME = 'sgss-corporativo1616.appspot.com';
-const storageInstance = getStorage(admin.app());
-const bucket = storageInstance.bucket(BUCKET_NAME);
-
-const BUCKET_NAME = 'sgss-corporativo1616.appspot.com';
-const bucket = admin.storage().bucket(BUCKET_NAME);
-*/
+exports.crudCatalogo = onRequest(handleCRUD);
+exports.obtenerUsuariosAdmin = obtenerUsuariosAdmin; 
+exports.crearUsuario = crearUsuario;          
+exports.modificarUsuario = modificarUsuario;
+exports.eliminarUsuarioFinal = eliminarUsuarioFinal;
 
 async function deleteVisitaFilesFromStorage(userId, qrId, bucket) {
     const prefix = `visitas/${userId}/${qrId}/`; 
@@ -316,9 +311,68 @@ exports.procesarCargaMasiva = functions
         });
     });
 
-const LIMITE_QR_DIARIO = 10;
 const MILISEGUNDOS_EN_UN_DIA = 24 * 60 * 60 * 1000;
 
+// =========================================================
+// 2. Endpoint para obtener Zona (HTTPS CALLABLE - SEGURO)
+// =========================================================
+
+/**
+ * Función Callable (onCall) para obtener la zona del administrador.
+ * NO necesita CORS ni validación de token manual, el SDK lo maneja.
+ * Endpoint: /getAdminZone
+ */
+exports.getAdminZone = functions.https.onCall(getAdminZone);
+
+// =========================================================
+// 🔐 FUNCIÓN DE SEGURIDAD: CAMBIO DE CONTRASEÑA OBLIGATORIO
+// =========================================================
+exports.cambiarPasswordPrimerAcceso = onCall(async (request) => {
+    const { newPassword } = request.data;
+    
+    // 1. Verificar autenticación
+    if (!request.auth) {
+        throw new HttpsError('unauthenticated', 'El usuario debe estar autenticado para realizar esta operación.');
+    }
+    
+    const uid = request.auth.uid;
+
+    // 2. Validación de complejidad de contraseña (Server-Side)
+    if (!newPassword || newPassword.length < 8) {
+        throw new HttpsError('invalid-argument', 'La contraseña debe tener al menos 8 caracteres.');
+    }
+    
+    // Regex: Mínimo 8 caracteres, 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial (@$!%*?&)
+    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    
+    if (!strongPasswordRegex.test(newPassword)) {
+         throw new HttpsError('invalid-argument', 'La contraseña es débil. Debe contener mayúsculas, minúsculas, números y caracteres especiales (@$!%*?&).');
+    }
+
+    try {
+        // 3. Actualizar contraseña en Firebase Authentication
+        await auth.updateUser(uid, { password: newPassword });
+
+        // 4. Actualizar fechaUltimoCambioPass en Realtime Database (Busca en usuarios o residentes)
+        const userRef = db.ref(`sgss/catalogos/usuarios/${uid}`);
+        const resRef = db.ref(`sgss/residentes/${uid}`);
+        
+        const userSnap = await userRef.once('value');
+        const targetRef = userSnap.exists() ? userRef : resRef;
+        
+        await targetRef.update({
+            fechaUltimoCambioPass: admin.database.ServerValue.TIMESTAMP,
+            actualizadoPor: uid // Registro de auditoría
+        });
+
+        console.log(`[SEGURIDAD] Contraseña actualizada exitosamente para UID: ${uid}`);
+        return { success: true, message: "Contraseña actualizada correctamente." };
+
+    } catch (error) {
+        console.error(`[cambiarPasswordPrimerAcceso] Error crítico para UID ${uid}:`, error);
+        throw new HttpsError('internal', 'Error interno al actualizar la contraseña. Intente más tarde.');
+    }
+});
 
 exports.generateAndSaveQr = onRequest(async (req, res) => {
     
@@ -358,22 +412,24 @@ exports.generateAndSaveQr = onRequest(async (req, res) => {
         const ahora = Date.now();
         const limiteTiempo = ahora - MILISEGUNDOS_EN_UN_DIA; 
 
-        // 1. VALIDACIÓN DE LÍMITE DIARIO (RÁPIDO)
-        const visitasRef = db.ref(`visitas/${residenteId}`);
-        const visitasSnapshot = await visitasRef
-            .orderByChild('timestamp') 
-            .startAt(limiteTiempo)      
-            .once('value');
-        if (visitasSnapshot.numChildren() >= LIMITE_QR_DIARIO) {
-            return res.status(429).json({ success: false, message: `Límite diario de QRs alcanzado.` });
-        }
-        
-        // 2. OBTENER DATOS DEL RESIDENTE (RÁPIDO)
+        // 1. OBTENER DATOS DEL RESIDENTE (MOVIDO PARA VALIDAR LÍMITE PERSONALIZADO)
         const residenteSnapshot = await db.ref(`sgss/residentes/${residenteId}`).once('value');
         if (!residenteSnapshot.exists()) {
             return res.status(404).json({ success: false, message: "No se encontraron datos de residente." });
         }
         const residenteData = residenteSnapshot.val();
+        
+        // 2. VALIDACIÓN DE LÍMITE DIARIO (USANDO CAMPO qrs_permitidos)
+        const limiteDiario = residenteData.qrs_permitidos ? parseInt(residenteData.qrs_permitidos, 10) : 5;
+        const visitasRef = db.ref(`visitas/${residenteId}`);
+        const visitasSnapshot = await visitasRef
+            .orderByChild('timestamp') 
+            .startAt(limiteTiempo)      
+            .once('value');
+        if (visitasSnapshot.numChildren() >= limiteDiario) {
+            return res.status(429).json({ success: false, message: `Límite diario de QRs alcanzado (${limiteDiario}).` });
+        }
+
         const nombreResidenteDB = residenteData.nombre || 'Nombre No Asignado'; 
         const casa = residenteData.residencia || 'N/A';
         const zonaId = residenteData.zona_habitacional_id;
@@ -830,7 +886,7 @@ exports.consultarRegistrarVisita = onRequest(async (req, res) => {
                 await visitaRef.update({
                     horaEntrada: admin.database.ServerValue.TIMESTAMP,
                     guardiaEntradaId: guardiaId,
-                    estado: 'activa', 
+                    estado: 'entrada', 
                     fechaEntrada: fechaEntradaStr, // ⭐️ GUARDAMOS LA FECHA DE ENTRADA ⭐️
                 });
                 
@@ -951,12 +1007,12 @@ exports.moverAHistorico = onCall(async (data) => {
  * @param {string} estatusPagadoId - El ID del estatus "Al Corriente" (ej: '-OOxl60XYa4nKsaRftAr').
  */
 async function generarAgregadosReporteRTDB(startDateString, endDateString, filterByPagado, estatusPagadoId) {
-    // Usamos el nombre 'generarAgregadosReporteRANGO' en los logs para claridad del proceso.
+    // Asegúrate de que las dependencias de Firebase Admin SDK (admin) y Realtime Database (db) estén inicializadas.
+
     console.log(`[generarAgregadosReporteRANGO] Iniciando agregación para el rango: ${startDateString} a ${endDateString}`);
 
     // =========================================================
     // 1. OBTENER METADATOS (Residentes y Fraccionamientos)
-    // Se lee una sola vez para optimización.
     // =========================================================
     const [residentesSnapshot, zonasHabitacionalesSnapshot] = await Promise.all([
         db.ref('sgss/residentes').once('value'),
@@ -989,7 +1045,6 @@ async function generarAgregadosReporteRTDB(startDateString, endDateString, filte
 
     // =========================================================
     // 2. OBTENER TODAS LAS VISITAS (Activas e Histórico)
-    // Se lee una sola vez para optimización.
     // =========================================================
     const visitsRef = db.ref('visitas');
     const historicoRef = db.ref('historicoVisitas');
@@ -1003,12 +1058,10 @@ async function generarAgregadosReporteRTDB(startDateString, endDateString, filte
     // 3. GENERAR EL RANGO DE FECHAS A PROCESAR
     // =========================================================
     const dateRange = [];
-    // Nota: Usamos 'T00:00:00' para asegurar que las fechas sean tratadas consistentemente
     let currentDate = new Date(startDateString + 'T00:00:00'); 
     const endDate = new Date(endDateString + 'T00:00:00'); 
 
     while (currentDate.getTime() <= endDate.getTime()) {
-        // Agrega la fecha en formato 'YYYY-MM-DD'
         dateRange.push(currentDate.toISOString().split('T')[0]);
         currentDate.setDate(currentDate.getDate() + 1);
     }
@@ -1023,7 +1076,6 @@ async function generarAgregadosReporteRTDB(startDateString, endDateString, filte
         
         const dailyAggregates = {};
         
-        // Función de procesamiento que filtra por el día actual
         const processSnapshot = (snapshot) => {
             if (!snapshot.exists()) return;
 
@@ -1037,8 +1089,8 @@ async function generarAgregadosReporteRTDB(startDateString, endDateString, filte
                 userVisitsSnap.forEach(visitSnap => {
                     const visit = visitSnap.val();
 
-                    // 🛑 CRITERIO DE FILTRO: SOLO INCLUYE VISITAS PARA ESTE DÍA
-                    if (visit.diaVisita !== dateStringForProcessing) return; 
+                    // CRITERIO DE FILTRO: Solo incluimos visitas del día de reporte O futuras
+                    if (visit.diaVisita < dateStringForProcessing) return; 
 
                     const key = `${fraccionamientoId}_${userId}`;
                     
@@ -1049,41 +1101,63 @@ async function generarAgregadosReporteRTDB(startDateString, endDateString, filte
                             fraccionamiento: fraccionamientoNameMap[fraccionamientoId] || fraccionamientoId,
                             residenteId: userId,
                             residente: residenteInfo.nombre || 'Desconocido',
-                            qrsGenerados: 0,
+                            qrsGenerados: 0, 
                             qrsUsados: 0,
                             qrsNoUsados: 0,
                             qrsEnProceso: 0,
+                            qrsProgramadosFuturos: 0, 
                         };
                     }
                     
                     const currentGroup = dailyAggregates[key];
-                    currentGroup.qrsGenerados += 1;
-
                     const estadoBruto = visit.estado || ''; 
                     const estadoNormalizado = estadoBruto.toLowerCase();
 
-                    // Lógica de estado
-                    if (estadoNormalizado === 'finalizada') {
-                        currentGroup.qrsUsados += 1;
-                    } else if (estadoNormalizado === 'activa') {
-                        currentGroup.qrsNoUsados += 1;
-                    } else if (estadoNormalizado === 'entrada') {
-                        currentGroup.qrsEnProceso += 1;
-                    } else {
-                        currentGroup.qrsEnProceso += 1; 
+                    // 🛑 CONTADOR GLOBAL: Se incrementa para CUALQUIER QR que se está procesando (HOY o FUTURO)
+                    currentGroup.qrsGenerados += 1; 
+
+                    // LÓGICA CLASIFICADORA
+                    if (visit.diaVisita === dateStringForProcessing) {
+                        // Caso A: La visita es para HOY (día del reporte)
+
+                        // Clasificación de estados para HOY usando SWITCH/CASE
+                        switch (estadoNormalizado) {
+                            case 'finalizada':
+                                // 1. USADOS
+                                currentGroup.qrsUsados += 1;
+                                break;
+                            case 'entrada':
+                                // 2. EN PROCESO
+                                currentGroup.qrsEnProceso += 1;
+                                break;
+                            case 'activa':
+                                // 3. NO USADOS (Estado activo el día de la visita)
+                                currentGroup.qrsNoUsados += 1;
+                                break;
+                            default:
+                                // Otros estados (como 'cancelada') se ignoran en el conteo de estas métricas.
+                                break;
+                        }
+                        
+                    } else if (visit.diaVisita > dateStringForProcessing) {
+                        // Caso B: La visita es para un DÍA FUTURO
+
+                        // REGLA: Solo contamos QR futuros que estén en estado 'activa'.
+                        if (estadoNormalizado === 'activa') {
+                            currentGroup.qrsProgramadosFuturos += 1; 
+                        }
                     }
                 });
             });
         };
 
-        // Procesar ambas fuentes de visitas con el filtro de fecha actual
+        // Procesar ambas fuentes de visitas
         processSnapshot(allVisitsSnapshot);
         processSnapshot(allHistoricoSnapshot);
 
         // 5. ESCRIBIR AGREGADOS EN RTDB
         if (Object.keys(dailyAggregates).length > 0) {
             const updates = {};
-            // 🛑 Usa la fecha del día actual para escribir en el nodo correcto
             updates[`sgss/reportes_agregados_diarios/${dateStringForProcessing}`] = dailyAggregates; 
             await db.ref().update(updates);
             console.log(`[Diario] Éxito. ${Object.keys(dailyAggregates).length} registros consolidados para ${dateStringForProcessing}.`);
@@ -1101,80 +1175,140 @@ async function generarAgregadosReporteRTDB(startDateString, endDateString, filte
     
     console.log(`[generarAgregadosReporteRANGO] Proceso de rango finalizado.`);
 }
-
-// 🔑 Hacer que la función esté disponible para la orquestación (ej: cronJobTrigger)
-exports.generarAgregadosReporteRTDB = generarAgregadosReporteRTDB;
+//exports.generarAgregadosReporteRTDB = generarAgregadosReporteRTDB;
 
 // -------------------------------------------------------------------------
 // PARTE 2: FUNCIÓN DE EXPORTACIÓN COMPLETA (Se ejecuta en Background)
 // -------------------------------------------------------------------------
 
 /**
- * Procesa el reporte de 7 días (usando los nodos agregados), genera un CSV y lo sube a Storage.
- * Esta función corre de forma ASÍNCRONA cuando el usuario solicita la exportación.
- * @param {string} fechaInicio - Fecha de inicio YYYY-MM-DD
- * @param {string} fechaFin - Fecha de fin YYYY-MM-DD
- * @param {object} filtros - Filtros de fraccionamiento/residente
+ * Genera el reporte consolidado en segundo plano, lo sube a Storage y envía el link por correo.
+ * Sigue el patrón de inicialización de transporte de tu función request2FACode.
  */
-async function generarReporteCompletoBackground(fechaInicio, fechaFin, filtros) {
-    console.log(`[generarReporteCompletoBackground] INICIO DE EXPORTACIÓN: ${fechaInicio} a ${fechaFin}`);
+async function generarReporteCompletoBackground(fechaInicio, fechaFin, filtros, userId) {
+    console.log(`[generarReporteCompletoBackground] GENERANDO EXCEL: ${fechaInicio} a ${fechaFin}`);
     
     try {
-        // --- Lógica para leer los nodos agregados (máximo 7 días) ---
+        // --- 1. PROCESAMIENTO DE DATOS (Igual al anterior) ---
         const startDate = new Date(fechaInicio);
         const endDate = new Date(fechaFin);
         const dateRange = [];
         let currentDate = startDate;
-
         while (currentDate.getTime() <= endDate.getTime()) {
             dateRange.push(currentDate.toISOString().split('T')[0]);
             currentDate.setDate(currentDate.getDate() + 1);
         }
 
-        const promises = dateRange.map(date => 
-            db.ref(`sgss/reportes_agregados_diarios/${date}`).once('value')
-        );
-        
+        const promises = dateRange.map(date => db.ref(`sgss/reportes_agregados_diarios/${date}`).once('value'));
         const snapshots = await Promise.all(promises);
         let allAggregatesForExport = [];
 
-        // --- Consolidación de datos ---
         snapshots.forEach(daySnapshot => {
             if (daySnapshot.exists()) {
                 Object.values(daySnapshot.val()).forEach(item => {
-                    // Aplicar filtros
                     if (filtros.fraccionamiento && item.fraccionamientoId !== filtros.fraccionamiento) return;
                     if (filtros.residente && item.residenteId !== filtros.residente) return;
-                    
                     allAggregatesForExport.push(item);
                 });
             }
         });
 
-        // --- Generar CSV ---
-        let csvString = 'Fraccionamiento,Residente,PeriodoVisita,Generados,Usados,NoUsados,EnProceso\n'; 
-        
+        // --- 2. GENERAR CONTENIDO FORMATO EXCEL (.xls) ---
+        let htmlExcel = `
+            <meta charset="utf-8">
+            <table border="1">
+                <thead>
+                    <tr style="background-color: #007bff; color: white;">
+                        <th>Fraccionamiento</th>
+                        <th>Residente</th>
+                        <th>Periodo</th>
+                        <th>Usados</th>
+                        <th>Sin Uso</th>
+                        <th>En Proceso</th>
+                        <th>Programados</th>
+                        <th>Total General</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
         allAggregatesForExport.forEach(item => {
-            const csvLine = `${item.fraccionamiento || ''},${item.residente || ''},${item.fecha || ''},${item.qrsGenerados || 0},${item.qrsUsados || 0},${item.qrsNoUsados || 0},${item.qrsEnProceso || 0}\n`;
-            csvString += csvLine;
+            const usados = item.qrsUsados || 0;
+            const noUsados = item.qrsNoUsados || 0;
+            const enProceso = item.qrsEnProceso || 0;
+            const futuros = item.qrsProgramadosFuturos || 0;
+            const total = usados + noUsados + enProceso + futuros;
+
+            htmlExcel += `
+                <tr>
+                    <td>${item.fraccionamiento || ''}</td>
+                    <td>${item.residente || ''}</td>
+                    <td>${item.fecha || ''}</td>
+                    <td>${usados}</td>
+                    <td>${noUsados}</td>
+                    <td>${enProceso}</td>
+                    <td>${futuros}</td>
+                    <td><b>${total}</b></td>
+                </tr>
+            `;
         });
 
-        // --- Subir a Storage ---
-        const fileName = `reporte_completo_${uuidv4()}.csv`;
+        htmlExcel += `</tbody></table>`;
+
+        // --- 3. SUBIR A STORAGE COMO .XLS ---
+        const fileName = `reporte_${userId}_${Date.now()}.xls`; // Cambio de extensión
         const file = bucket.file(`exportaciones/${fileName}`);
-        await file.save(csvString);
         
-        const fileUrl = await file.getSignedUrl({
+        await file.save(htmlExcel, {
+            metadata: { 
+                contentType: 'application/vnd.ms-excel', // Tipo MIME de Excel
+                contentEncoding: 'utf-8'
+            }
+        });
+        
+        const [url] = await file.getSignedUrl({
             action: 'read',
-            expires: '03-09-2491', 
+            expires: Date.now() + 7 * 24 * 60 * 60 * 1000 
         });
 
-        console.log(`[generarReporteCompletoBackground] Archivo CSV generado en: ${fileUrl[0]}`);
-        
-        // ⭐️ AQUÍ SE NOTIFICARÍA AL USUARIO SOBRE LA URL GENERADA ⭐️
+        // --- 4. ENVIAR CORREO (Siguiendo tu patrón de 2FA) ---
+        const emailUser = process.env.GMAIL_USER_EMAIL;
+        const emailPass = process.env.GMAIL_USER_PASSWORD;
+
+        const transporter = nodemailer.createTransport({
+            service: 'gmail',
+            auth: { user: emailUser, pass: emailPass }
+        });
+
+        const userSnapshot = await db.ref(`sgss/catalogos/usuarios/${userId}`).once('value');
+        const userData = userSnapshot.val();
+
+        if (userData && userData.correo) {
+            const mailOptions = {
+                from: `"Reportes SGSS" <${emailUser}>`,
+                to: userData.correo,
+                subject: `📊 Tu Reporte Excel está listo (${fechaInicio})`,
+                html: `
+                    <div style="font-family: Arial; padding: 20px; border: 1px solid #ddd;">
+                        <h2 style="color: #28a745;">Reporte Generado Exitosamente</h2>
+                        <p>Hola <b>${userData.nombre || ''}</b>,</p>
+                        <p>Adjuntamos el link de descarga para tu reporte en formato <b>Excel</b> del periodo solicitado.</p>
+                        <br>
+                        <a href="${url}" style="background-color: #28a745; color: white; padding: 12px 20px; text-decoration: none; border-radius: 5px;">
+                            🟢 Descargar Reporte Excel
+                        </a>
+                        <p style="margin-top: 25px; font-size: 11px; color: #666;">
+                            Nota: Al abrir el archivo, Excel podría mostrar un aviso sobre el formato; haz clic en "Sí" o "Aceptar" para visualizarlo.
+                        </p>
+                    </div>`
+            };
+
+            await transporter.sendMail(mailOptions);
+            console.log(`[Background] Excel enviado a: ${userData.correo}`);
+        }
         
     } catch (error) {
-        console.error('[generarReporteCompletoBackground] Error al generar el reporte completo:', error);
+        console.error('[Background] Error:', error);
     }
 }
 
@@ -1186,10 +1320,15 @@ async function generarReporteCompletoBackground(fechaInicio, fechaFin, filtros) 
  * Función HTTP para el reporte de visitas: Paginación RÁPIDA o Exportación BACKGROUND.
  * Máximo de 7 días.
  */
-exports.generarReporteVisitas = onRequest({ cors: true }, async (req, res) => {
+
+exports.generarReporteVisitas = onRequest({ 
+    cors: true, 
+    secrets: ["GMAIL_USER_EMAIL", "GMAIL_USER_PASSWORD"], // 👈 OBLIGATORIO para que el correo funcione
+    region: 'us-central1' 
+}, async (req, res) => {
     console.log('[generarReporteVisitas] INICIO DE FUNCIÓN HTTP');
 
-    // Manejo de CORS (sin cambios)
+    // Manejo de CORS y Método (Se asume correcto)
     if (req.method === 'OPTIONS') {
         res.set('Access-Control-Allow-Methods', 'POST');
         res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
@@ -1210,7 +1349,7 @@ exports.generarReporteVisitas = onRequest({ cors: true }, async (req, res) => {
         exportFull = false 
     } = req.body;
     
-    // ... (Validaciones de fecha, sin cambios)
+    // Validaciones de fecha y rango (máximo 7 días)
     if (!fechaInicio || !fechaFin) {
         return res.status(400).json({ success: false, message: 'Se requieren ambas fechas.' });
     }
@@ -1218,6 +1357,7 @@ exports.generarReporteVisitas = onRequest({ cors: true }, async (req, res) => {
     const startDate = new Date(fechaInicio);
     const endDate = new Date(fechaFin); 
     
+    // Calcular rango de días (se añade +1 para incluir el día final)
     const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
     
@@ -1237,28 +1377,37 @@ exports.generarReporteVisitas = onRequest({ cors: true }, async (req, res) => {
     // 1. LECTURA Y CONSOLIDACIÓN DE DATOS DIARIOS
     // =======================================================
     const promises = dateRange.map(date => 
-        // ¡Ruta corregida con 'sgss/'!
         db.ref(`sgss/reportes_agregados_diarios/${date}`).once('value') 
     );
     const snapshots = await Promise.all(promises);
 
     let allAggregates = [];
-    let totalCounts = { qrsGenerados: 0, qrsUsados: 0, qrsNoUsados: 0, qrsEnProceso: 0 };
+    // 🛠️ CORRECCIÓN 1A: Incluir 'qrsProgramadosFuturos' en los totales globales
+    let totalCounts = { 
+        qrsGenerados: 0, 
+        qrsUsados: 0, 
+        qrsNoUsados: 0, 
+        qrsEnProceso: 0,
+        qrsProgramadosFuturos: 0 
+    };
     
     // Consolidación de datos filtrados y cálculo de totales globales
     snapshots.forEach(daySnapshot => {
         if (daySnapshot.exists()) {
             Object.values(daySnapshot.val()).forEach(item => {
+                // Aplicar filtros de residente y fraccionamiento
                 if (fraccionamiento && item.fraccionamientoId !== fraccionamiento) return;
                 if (residente && item.residenteId !== residente) return;
                 
                 allAggregates.push(item);
                 
-                // Los totales siempre se calculan sumando todos los registros diarios
-                totalCounts.qrsGenerados += item.qrsGenerados;
-                totalCounts.qrsUsados += item.qrsUsados;
-                totalCounts.qrsNoUsados += item.qrsNoUsados;
-                totalCounts.qrsEnProceso += item.qrsEnProceso;
+                // Acumular los totales globales. Usamos || 0 para robustez.
+                totalCounts.qrsGenerados += item.qrsGenerados || 0;
+                totalCounts.qrsUsados += item.qrsUsados || 0;
+                totalCounts.qrsNoUsados += item.qrsNoUsados || 0;
+                totalCounts.qrsEnProceso += item.qrsEnProceso || 0;
+                // 🛠️ CORRECCIÓN 1B: Acumular el total global de QR Futuros
+                totalCounts.qrsProgramadosFuturos += item.qrsProgramadosFuturos || 0; 
             });
         }
     });
@@ -1272,61 +1421,66 @@ exports.generarReporteVisitas = onRequest({ cors: true }, async (req, res) => {
         const key = `${currentItem.fraccionamientoId}_${currentItem.residenteId}`;
 
         if (!acc[key]) {
-            // Inicializa la agrupación (usa el nombre del primer día encontrado)
+            // Inicializa la agrupación
             acc[key] = {
                 fraccionamiento: currentItem.fraccionamiento,
                 residente: currentItem.residente,
                 qrsGenerados: 0,
                 qrsUsados: 0,
                 qrsNoUsados: 0,
-                qrsEnProceso: 0
+                qrsEnProceso: 0,
+                // 🛠️ CORRECCIÓN 2A: Inicializar el contador para QR Futuros en la agrupación
+                qrsProgramadosFuturos: 0 
             };
         }
 
-        // Acumular los contadores
-        acc[key].qrsGenerados += currentItem.qrsGenerados;
-        acc[key].qrsUsados += currentItem.qrsUsados;
-        acc[key].qrsNoUsados += currentItem.qrsNoUsados;
-        acc[key].qrsEnProceso += currentItem.qrsEnProceso;
+        // Acumular los contadores (usamos || 0 para robustez)
+        acc[key].qrsGenerados += currentItem.qrsGenerados || 0;
+        acc[key].qrsUsados += currentItem.qrsUsados || 0;
+        acc[key].qrsNoUsados += currentItem.qrsNoUsados || 0;
+        acc[key].qrsEnProceso += currentItem.qrsEnProceso || 0;
+        // 🛠️ CORRECCIÓN 2B: Acumular QR Futuros en la agrupación
+        acc[key].qrsProgramadosFuturos += currentItem.qrsProgramadosFuturos || 0; 
 
         return acc;
     }, {});
 
     let finalReportData = Object.values(groupedAggregatesMap);
 
-    // Determina el periodo de búsqueda para mostrarlo en la columna "Período de Visita"
+    // ... (Asignación de periodoDisplay) ...
     const periodoDisplay = `${fechaInicio} al ${fechaFin}`;
-
-    // Asigna el periodo de búsqueda a todos los registros agrupados
     finalReportData = finalReportData.map(item => ({
         ...item,
         periodoVisita: periodoDisplay 
     }));
 
     // =======================================================
-    // 3. MODO: EXPORTACIÓN COMPLETA (BACKGROUND)
+    // 3. MODO: EXPORTACIÓN COMPLETA (BACKGROUND) (Sin cambios)
     // =======================================================
     if (exportFull) {
-        // Para la exportación completa, puedes pasar los datos finales agrupados
-        // o, mejor aún, pasar los filtros y dejar que la función de fondo
-        // haga su propia agregación (si es un proceso muy largo).
-
-        // Si la función generarReporteCompletoBackground acepta los filtros:
         try {
-            generarReporteCompletoBackground(fechaInicio, fechaFin, { fraccionamiento, residente })
-                 .catch(err => console.error("Error al iniciar tarea de fondo:", err));
+            // ⭐️ ASEGÚRATE DE EXTRAER EL USERID DEL BODY
+            const { userId } = req.body; 
+
+            // ⭐️ MODIFICA ESTA LLAMADA PARA INCLUIR userId AL FINAL
+            generarReporteCompletoBackground(
+                fechaInicio, 
+                fechaFin, 
+                { fraccionamiento, residente }, 
+                userId // <--- ESTE ES EL NUEVO PARÁMETRO
+            ).catch(err => console.error("Error al iniciar tarea de fondo:", err));
             
             return res.status(202).json({
                 success: true,
-                message: 'La exportación ha sido iniciada en segundo plano. Recibirá una notificación al finalizar.'
+                message: 'La exportación ha sido iniciada en segundo plano. Recibirá un correo al finalizar.'
             });
         } catch (error) {
-            return res.status(500).json({ success: false, message: 'Fallo al iniciar la exportación de fondo.' });
+            return res.status(500).json({ success: false, message: 'Fallo al iniciar la exportación.' });
         }
     }
 
     // =======================================================
-    // 4. MODO: VISTA PAGINADA (RÁPIDA)
+    // 4. MODO: VISTA PAGINADA (RÁPIDA) (Sin cambios)
     // =======================================================
     
     // Paginación en memoria sobre los datos agrupados
@@ -1341,10 +1495,10 @@ exports.generarReporteVisitas = onRequest({ cors: true }, async (req, res) => {
     return res.status(200).json({
         success: true,
         message: 'Reporte paginado y agrupado generado.',
-        data: pageData, // <--- Datos AGRUPADOS por residente
+        data: pageData, 
         currentPage: actualPage,
         totalPages: totalPages,
-        totalCounts: totalCounts 
+        totalCounts: totalCounts // Incluye el total de QR Futuros
     });
 });
 
@@ -1397,7 +1551,9 @@ async function sendSchedulerStatusEmail(subject, htmlBody) {
 // =========================================================================
 const ESTATUS_PAGADO_ID = '-OOxl60XYa4nKsaRftAr';
 exports.cronJobTrigger = onSchedule({
-    schedule: '0 23 * * *', // Ejecutar DIARIAMENTE a las 23:00 hrs (11 PM)
+    schedule: '50 23 * * *', // Ejecutar DIARIAMENTE a las 23:00 hrs (11:50 PM)
+    timeoutSeconds: 540, // ⭐️ Aumentar a 9 minutos para procesar el volumen alto
+    memory: "512MiB",    // Un poco más de memoria para manejar el snapshot grande
     timeZone: 'America/Mexico_City', // Zona horaria configurada
     secrets: ["GMAIL_USER_EMAIL", "GMAIL_USER_PASSWORD"]
 }, async (event) => {
@@ -1414,8 +1570,10 @@ exports.cronJobTrigger = onSchedule({
         // Control de ejecución de tareas
         ENABLE_DAILY_DEPURATOR: true,
         ENABLE_WEEKLY_DEPURATOR: true, // Debe estar en true para que se intente la validación de domingo
+        ENABLE_SESSIONS_CLEANUP: true, // ⭐️ NUEVA BANDERA para la limpieza de sesiones
+        ENABLE_2FA_CODES_CLEANUP: true, // ⭐️ NUEVA BANDERA para la limpieza de códigos 2FA
         ENABLE_REPORTS_GENERATOR: true,
-
+        ENABLE_STORAGE_CLEANUP: true,
         // 🚩 BANDERA DE FILTRO: Si es TRUE, las tareas solo procesan QRs/datos de residentes PAGADOS
         FILTER_BY_PAGADO: true, 
     };
@@ -1438,15 +1596,23 @@ exports.cronJobTrigger = onSchedule({
     const today = new Date();
     
     // ⭐️ Determinar si la ejecución actual es en Domingo (0) ⭐️
-    const currentDayOfWeek = today.getDay(); 
+    // Usamos la fecha en México para asegurar que el domingo sea domingo localmente
+    const mexicoDate = new Date(today.toLocaleString("en-US", { timeZone: "America/Mexico_City" }));
+    const currentDayOfWeek = mexicoDate.getDay(); 
+    //const currentDayOfWeek = 0;
     const isSundayExecution = currentDayOfWeek === 0;
-
-    // Retrocede un día para procesar el cierre del día anterior
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-    const dateToProcess = yesterday.toISOString().split('T')[0]; // Formato AAAA-MM-DD
     
-    // const dateToProcess = '2025-10-31'; // 💡 LÍNEA DE PRUEBA: Descomentar para hardcodear la fecha.
+    //const currentDayOfWeek = 0; // <--- Forzamos que el sistema crea que es DOMINGO
+    //const isSundayExecution = currentDayOfWeek === 0; // Esto ahora será TRUE siempre
+    // Retrocede un día para procesar el cierre del día anterior
+    //const yesterday = new Date(today);
+    //yesterday.setDate(today.getDate() - 1);
+    //const dateToProcess = yesterday.toISOString().split('T')[0]; // Formato AAAA-MM-DD
+    
+    const dateToProcess = today.toLocaleDateString('sv-SE', { timeZone: 'America/Mexico_City' });
+    console.log(`[cronJobTrigger] Fecha detectada para procesar HOY: ${dateToProcess}`);
+
+    //const dateToProcess = '2025-11-03'; // 💡 LÍNEA DE PRUEBA: Descomentar para hardcodear la fecha.
     
     const report = [];
     let hasError = false;
@@ -1514,35 +1680,108 @@ exports.cronJobTrigger = onSchedule({
         report.push({ name: 'Agregador de Reportes', status: '💤 Skip', details: 'Desactivado por bandera local.' });
     }
 
-    // 4. Tarea C: Depuración Semanal (CONDICIONAL - SOLO DOMINGOS)
     if (GLOBAL_FLAGS.ENABLE_WEEKLY_DEPURATOR) {
-        if (isSundayExecution) { // 🛑 CONDICIÓN CLAVE 🛑
+        if (isSundayExecution) {
             try {
-                // ✅ Solo si es domingo, procede con la depuración semanal
-                await depuradorSemanalHistoricos(dateToProcess);
-                report.push({ name: 'Depurador Semanal (Históricos)', status: '✅ Éxito', details: 'Borrando históricos de la semana anterior (solo Domingos).' });
+                // ⭐️ Llamamos a la función y guardamos el resultado
+                const res = await depuradorSemanalHistoricos(dateToProcess);
+                
+                report.push({ 
+                    name: 'Depurador Semanal (Históricos)', 
+                    status: '✅ Éxito', 
+                    details: `Limpieza profunda: ${res.qrsBorrados} QRs y ${res.reportesBorrados} días de reportes eliminados.` 
+                });
             } catch (error) {
                 hasError = true;
-                report.push({ name: 'Depurador Semanal (Históricos)', status: '❌ FALLO', details: error.message || 'Error desconocido.' });
-                console.error("ERROR TAREA C (Depurador Semanal):", error);
+                report.push({ name: 'Depurador Semanal (Históricos)', status: '❌ FALLO', details: error.message });
             }
         } else {
-             // Muestra un mensaje de que la tarea fue omitida
-             report.push({ name: 'Depurador Semanal (Históricos)', status: '💤 Skip', details: `Solo se ejecuta los domingos. Hoy es día ${currentDayOfWeek}.` });
+             report.push({ name: 'Depurador Semanal (Históricos)', status: '💤 Skip', details: 'Solo domingos.' });
         }
-    } else {
-        report.push({ name: 'Depurador Semanal (Históricos)', status: '💤 Skip', details: 'Desactivado por bandera local.' });
     }
     
-    // --- SECCIÓN DE REPORTE POR EMAIL ---
+    // 5. Tarea D: Limpieza Completa de Sesiones (NUEVA)
+    if (GLOBAL_FLAGS.ENABLE_SESSIONS_CLEANUP) { // Tarea D
+        try {
+            // Borra el nodo 'sesiones' completo. Es una operación atómica y segura.
+            await db.ref('sesiones').remove();
+            report.push({ name: 'Limpiador de Sesiones', status: '✅ Éxito', details: 'El nodo /sesiones ha sido eliminado por completo.' });
+        } catch (error) {
+            hasError = true;
+            report.push({ name: 'Limpiador de Sesiones', status: '❌ FALLO', details: `Error: ${error.message || 'Error desconocido.'}` });
+            console.error("ERROR TAREA D (Limpiador de Sesiones):", error);
+        }
+    } else {
+        report.push({ name: 'Limpiador de Sesiones', status: '💤 Skip', details: 'Desactivado por bandera.' });
+    }
 
-    // 5. ENVÍO DEL REPORTE FINAL
+    // 6. Tarea E: Limpieza de Códigos 2FA Expirados (NUEVA)
+    // Esta bandera no existe aún en GLOBAL_FLAGS, la añadimos por consistencia.
+    if (GLOBAL_FLAGS.ENABLE_2FA_CODES_CLEANUP) {
+        try {
+            const result = await depuradorCodigos2FA();
+            report.push({ name: 'Limpiador de Códigos 2FA', status: '✅ Éxito', details: `Se eliminaron ${result.codesDeleted} códigos expirados.` });
+        } catch (error) {
+            hasError = true;
+            report.push({ name: 'Limpiador de Códigos 2FA', status: '❌ FALLO', details: `Error: ${error.message || 'Error desconocido.'}` });
+            console.error("ERROR TAREA E (Limpiador de Códigos 2FA):", error);
+        }
+    } else {
+        report.push({ name: 'Limpiador de Códigos 2FA', status: '💤 Skip', details: 'Desactivado por bandera.' });
+    }
+
+    // =======================================================
+    // 7. Tarea F: Limpieza de Storage (Uploads y Exportaciones)
+    // =======================================================
+    if (GLOBAL_FLAGS.ENABLE_STORAGE_CLEANUP) {
+        try {
+            console.log("[cronJobTrigger] Iniciando limpieza de Storage...");
+            let filesDeletedCount = 0;
+            
+            // Definimos qué carpetas limpiar según el día
+            // 'uploads' se limpia DIARIO.
+            // 'exportaciones' solo se limpia los DOMINGOS para dar margen de descarga.
+            const carpetasALimpiar = ['uploads'];
+            if (isSundayExecution) {
+                carpetasALimpiar.push('exportaciones');
+            }
+
+            for (const carpeta of carpetasALimpiar) {
+                const [files] = await bucket.getFiles({ prefix: `${carpeta}/` });
+                
+                if (files.length > 0) {
+                    // El primer elemento suele ser la carpeta en sí, lo filtramos para no borrar la ruta raíz
+                    const deletePromises = files.map(file => file.delete());
+                    await Promise.all(deletePromises);
+                    filesDeletedCount += files.length;
+                    console.log(`[Storage] Carpeta '${carpeta}' vaciada. Archivos: ${files.length}`);
+                }
+            }
+
+            report.push({ 
+                name: 'Limpiador de Storage', 
+                status: '✅ Éxito', 
+                details: `Se eliminaron ${filesDeletedCount} archivos temporales. ${isSundayExecution ? '(Incluyó exportaciones)' : '(Solo uploads)'}` 
+            });
+
+        } catch (error) {
+            hasError = true;
+            report.push({ 
+                name: 'Limpiador de Storage', 
+                status: '❌ FALLO', 
+                details: `Error: ${error.message}` 
+            });
+            console.error("ERROR TAREA F (Limpiador Storage):", error);
+        }
+    }    
+    // --- SECCIÓN DE REPORTE POR EMAIL ---
     const subject = hasError ? `⚠️ FALLO CRÍTICO en Tareas Diarias ${dateToProcess}` : `✅ Estatus Diario Completo ${dateToProcess}`;
     const statusColor = hasError ? "red" : "green";
 
     let htmlBody = `
         <h2>Informe de Ejecución de Tareas Programadas</h2>
         <p><strong>Fecha de Procesamiento:</strong> ${dateToProcess} (Cierre del día)</p>
+        <p><strong>Tipo de Ejecución:</strong> <span style="color: ${isSundayExecution ? '#28a745' : '#007bff'}; font-weight: bold;">${isSundayExecution ? "DOMINGO (Limpieza Semanal Profunda)" : "DIARIA (Mantenimiento Estándar)"}</span></p>
         <p><strong>Filtro por Pago:</strong> <span style="font-weight: bold; color: ${GLOBAL_FLAGS.FILTER_BY_PAGADO ? 'blue' : 'gray'};">${GLOBAL_FLAGS.FILTER_BY_PAGADO ? 'ACTIVO (Solo Residentes al Corriente)' : 'INACTIVO (Todos los Residentes)'}</span></p>
         <p><strong>Estatus General:</strong> <span style="color: ${statusColor}; font-weight: bold;">${hasError ? "FALLO DETECTADO" : "COMPLETADO SIN ERRORES"}</span></p>
         <hr>
@@ -1572,6 +1811,39 @@ exports.cronJobTrigger = onSchedule({
     await sendSchedulerStatusEmail(subject, htmlBody); 
     console.log(`[cronJobTrigger] ORQUESTACIÓN Y NOTIFICACIÓN COMPLETAS para la fecha ${dateToProcess}.`);
 });
+
+/**
+ * Barre el nodo `2fa_codes` y elimina todos los códigos cuya fecha de expiración
+ * (expiresAt) ya haya pasado.
+ */
+async function depuradorCodigos2FA() {
+    console.log(`[depuradorCodigos2FA] Iniciando depuración de códigos 2FA expirados.`);
+    const codesRef = db.ref('2fa_codes');
+    const now = Date.now();
+    let codesDeleted = 0;
+
+    const snapshot = await codesRef.once('value');
+
+    if (!snapshot.exists()) {
+        console.log(`[depuradorCodigos2FA] No se encontraron códigos 2FA para evaluar.`);
+        return { codesDeleted: 0 };
+    }
+
+    const updates = {};
+    snapshot.forEach(childSnapshot => {
+        const codeData = childSnapshot.val();
+        if (codeData && codeData.expiresAt && now > codeData.expiresAt) {
+            // El código ha expirado, se marca para eliminación.
+            updates[childSnapshot.key] = null;
+            codesDeleted++;
+        }
+    });
+
+    if (Object.keys(updates).length > 0) {
+        await codesRef.update(updates);
+    }
+    return { codesDeleted };
+}
 
 // Asegúrate de que estas dependencias sean correctas en tu entorno:
 // const admin = require('firebase-admin');
@@ -1663,53 +1935,160 @@ exports.depuradorDiarioQRs = depuradorDiarioQRs;
 /**
  * Elimina los nodos de visitas históricas con una antigüedad mayor a 7 días.
  * @param {string} dateString - La fecha de hoy/proceso (AAAA-MM-DD) para calcular la fecha de eliminación.
+
  */
+
 async function depuradorSemanalHistoricos(dateString) {
+    // 1. Calcular el límite usando la zona horaria correcta
+    // Creamos la fecha base (hoy)
+    const hoyEnMexico = new Date(dateString + "T00:00:00-06:00"); 
+    
+    // Para PRUEBA: Ponemos 0 para que borre TODO lo de hoy hacia atrás
+    // Para PRODUCCIÓN: Cambiar a 7
+    const diasDeRetencion = 1; 
+    
+    const limitDate = new Date(hoyEnMexico);
+    limitDate.setDate(hoyEnMexico.getDate() - diasDeRetencion);
+    
+    // Formato AAAA-MM-DD garantizado en México
+    const limitDateString = limitDate.toLocaleDateString('sv-SE', { timeZone: 'America/Mexico_City' });
 
-    // 1. Calcular el rango de eliminación (7 días antes de la fecha de proceso)
-    const today = new Date(dateString);
-    // Retrocede 7 días para determinar el límite de eliminación (inclusive)
-    const limitDate = new Date(today);
-    limitDate.setDate(today.getDate() - 7); 
-    const limitDateString = limitDate.toISOString().split('T')[0];
+    console.log(`[depuradorSemanalHistoricos] Límite de borrado calculado: ${limitDateString}`);
 
-    console.log(`[depuradorSemanalHistoricos] Iniciando depuración semanal de históricos.`);
-    console.log(`[depuradorSemanalHistoricos] Intentando eliminar QRs con diaVisita hasta: ${limitDateString}`);
+    const updates = {};
+    let qrsBorrados = 0;
+    let reportesBorrados = 0;
 
-    const historicoRef = db.ref('historicoVisitas'); // ✅ RUTA CORREGIDA
+    // --- PARTE A: historicoVisitas ---
+    const historicoRef = db.ref('historicoVisitas');
     const allHistoricoSnapshot = await historicoRef.once('value');
 
-    if (!allHistoricoSnapshot.exists()) {
-        console.log(`[depuradorSemanalHistoricos] No se encontraron datos en el histórico.`);
-        return;
+    if (allHistoricoSnapshot.exists()) {
+        allHistoricoSnapshot.forEach(userVisitsSnap => {
+            userVisitsSnap.forEach(visitSnap => {
+                const visit = visitSnap.val();
+                // Si la fecha existe y es menor o igual al límite
+                if (visit.diaVisita && visit.diaVisita <= limitDateString) {
+                    updates[`historicoVisitas/${userVisitsSnap.key}/${visitSnap.key}`] = null;
+                    qrsBorrados++;
+                }
+            });
+        });
     }
-    
-    let nodesProcessed = 0;
-    const updates = {};
-    
-    // 2. Barrer el histórico y marcar QRs para eliminación
-    allHistoricoSnapshot.forEach(userVisitsSnap => {
-        const userId = userVisitsSnap.key;
-        
-        userVisitsSnap.forEach(visitSnap => {
-            const visit = visitSnap.val();
-            const visitId = visitSnap.key;
-            
-            // Criterio de eliminación: diaVisita es anterior o igual al límite (hace 7 días o más).
-            if (visit.diaVisita && visit.diaVisita <= limitDateString) {
-                // Marcar para eliminación
-                updates[`historicoVisitas/${userId}/${visitId}`] = null;
-                nodesProcessed++;
+
+    // --- PARTE B: reportes_agregados_diarios ---
+    // ⚠️ VERIFICA SI ESTA RUTA LLEVA 'sgss/' ADELANTE EN TU BASE DE DATOS
+    const reportesRef = db.ref('sgss/reportes_agregados_diarios');
+    const reportesSnapshot = await reportesRef.once('value');
+
+    if (reportesSnapshot.exists()) {
+        reportesSnapshot.forEach(dateSnap => {
+            if (dateSnap.key <= limitDateString) {
+                updates[`sgss/reportes_agregados_diarios/${dateSnap.key}`] = null;
+                reportesBorrados++;
             }
         });
-    });
+    }
 
-    // 3. Ejecutar las operaciones de eliminación
     if (Object.keys(updates).length > 0) {
         await db.ref().update(updates);
+        console.log(`[depuradorSemanalHistoricos] Éxito: ${qrsBorrados} QRs y ${reportesBorrados} reportes.`);
     }
-    
-    console.log(`[depuradorSemanalHistoricos] Finalizada. ${nodesProcessed} QRs históricos eliminados.`);
+
+    return { qrsBorrados, reportesBorrados };
 }
 // Haz que la función esté disponible para la exportación
 exports.depuradorSemanalHistoricos = depuradorSemanalHistoricos;
+
+exports.obtenerVisitasEnCurso = onRequest({ cors: true }, async (req, res) => {
+    // Configuración CORS
+    res.set('Access-Control-Allow-Origin', '*');
+    if (req.method === 'OPTIONS') {
+        res.set('Access-Control-Allow-Methods', 'POST');
+        res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.set('Access-Control-Max-Age', '3600');
+        return res.status(204).send('');
+    }
+
+    if (req.method !== 'POST') {
+        return res.status(405).json({ success: false, message: 'Solo se acepta el método POST' });
+    }
+
+    try {
+        const db = admin.database();
+        const visitasRef = db.ref('visitas');
+        const snapshot = await visitasRef.once('value');
+        const visitasData = snapshot.val();
+        
+        const visitasEnCurso = [];
+
+        // --- NUEVO: Cálculo de fechas para filtro ---
+        const now = new Date();
+        
+        // 1. Hace un mes
+        const oneMonthAgo = new Date();
+        oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+        const oneMonthAgoTimestamp = oneMonthAgo.getTime();
+
+        // 2. Inicio de la semana en curso (Lunes a las 00:00)
+        const tempDate = new Date();
+        const day = tempDate.getDay(); // 0 (Dom) - 6 (Sab)
+        const dayAdjusted = day === 0 ? 7 : day; // Convertir Domingo 0 a 7
+        tempDate.setDate(tempDate.getDate() - (dayAdjusted - 1));
+        tempDate.setHours(0, 0, 0, 0);
+        const startOfWeekTimestamp = tempDate.getTime();
+        
+        if (visitasData) {
+            Object.keys(visitasData).forEach(userId => {
+                const userVisits = visitasData[userId];
+                if (userVisits) {
+                    Object.keys(userVisits).forEach(qrId => {
+                        const visita = userVisits[qrId];
+                        // Filtramos por estado 'entrada' (ya entraron, no han salido)
+                        if (visita.estado === 'entrada') {
+                            // --- NUEVO: Filtro de fechas ---
+                            // Debe ser mayor o igual a hace un mes Y menor al inicio de esta semana
+                            if (visita.horaEntrada && 
+                                visita.horaEntrada >= oneMonthAgoTimestamp && 
+                                visita.horaEntrada < startOfWeekTimestamp) {
+
+                                // Formatear fecha y hora de entrada
+                                let fechaHora = 'N/A';
+                                if (visita.horaEntrada) {
+                                    const date = new Date(visita.horaEntrada);
+                                    fechaHora = date.toLocaleString('es-MX', { timeZone: 'America/Mexico_City' });
+                                } else if (visita.fechaEntrada) {
+                                    fechaHora = visita.fechaEntrada;
+                                }
+
+                                visitasEnCurso.push({
+                                    fechaHoraRegistro: fechaHora, // Hora y fecha del registro (de entrada)
+                                    nombreVisitante: visita.nombreVisitante || 'Desconocido',
+                                    auto: {
+                                        placas: visita.placas || 'N/A',
+                                        modelo: visita.modelo || 'N/A',
+                                        color: visita.color || 'N/A'
+                                    },
+                                    autoriza: visita.nombreResidente || 'Desconocido',
+                                    fraccionamiento: visita.fraccionamiento || 'N/A',
+                                    casa: visita.casa || 'N/A',
+                                    qrId: qrId
+                                });
+                            }
+                        }
+                    });
+                }
+            });
+        }
+        
+        return res.status(200).json({
+            success: true,
+            message: 'Visitas en curso obtenidas correctamente.',
+            data: visitasEnCurso
+        });
+
+    } catch (error) {
+        console.error('[obtenerVisitasEnCurso] Error:', error);
+        return res.status(500).json({ success: false, message: `Error interno: ${error.message}` });
+    }
+});

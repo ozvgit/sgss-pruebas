@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Usuarios y Roles</title>
+    <link rel="stylesheet" href="../../estilos/eEstilos.css">
+
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js" defer></script>
+</head>
+<body>
+    <div class="contenedor">
+        <h1 id="tituloPrincipal">Gestión de Usuarios y Roles</h1>
+        <p>Sesión restante: <span id="timer-value">0:00</span></p>
+    </div>
+        <main class="main-container">
+            <section id="seccion-crud-usuarios">
+                <h1>Catálogo de Usuarios</h1>
+                
+                <!-- Contenedor del formulario de agregar/editar usuario (inicialmente oculto) -->
+                <div id="contenedorFormularioUsuario" class="contenedor-formulario-crud" style="display: none;">
+                    <h2 id="tituloFormularioUsuario">Agregar Nuevo Usuario</h2>
+                    <form id="formularioUsuario">
+                        <input type="hidden" id="idUsuario">
+
+                        <div class="grupo-formulario">
+                            <label for="emailUsuario">Email:</label>
+                            <input type="email" id="emailUsuario" required maxlength="100">
+                        </div>
+
+                        <div class="grupo-formulario">
+                            <label for="nombreUsuario">Nombre Completo:</label>
+                            <input type="text" id="nombreUsuario" required maxlength="150">
+                        </div>
+
+                        <div class="grupo-formulario">
+                            <label for="estatusUsuario">Estatus del Usuario:</label>
+                            <select id="estatusUsuario" required></select>
+                        </div>
+
+                        <div class="grupo-formulario">
+                            <label for="rolesUsuario">Roles:</label>
+                            <select id="rolesUsuario" multiple required size="5">
+                                <!-- Opciones de roles se cargarán dinámicamente con JS -->
+                            </select>
+                            <!--span class="roles-hint">
+                                <small>Mantén Ctrl (Windows) o Cmd (Mac) para seleccionar múltiples roles.</small>
+                            </span-->
+                        </div>
+
+                        <div class="acciones-formulario">
+                            <button type="submit" id="btnGuardarUsuario" class="btn btn-guardar"><i class="fas fa-save"></i> Guardar Usuario</button>
+                            <button type="button" id="btnCancelarFormularioUsuario" class="btn btn-cancelar"><i class="fas fa-times-circle"></i> Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Contenedor de resultados de búsqueda y tarjetas -->
+                <div class="contenedor-resultados-busqueda">
+                    <div class="controles-busqueda">
+                        <input type="text" id="inputBusquedaUsuarios" placeholder="Buscar por email o nombre...">
+                        <select id="filtroEstatusBusquedaUsuarios"></select>
+                        <select id="filtroRolBusquedaUsuarios"></select>
+                    </div>
+
+                    <div id="contenedorTarjetasUsuarios" class="cards-container">
+                        <p class="mensaje-cargando" id="mensajeCargandoUsuarios">Cargando usuarios...</p>
+                        <p class="mensaje-sin-datos" id="mensajeSinUsuarios" style="display: none;">No se encontraron usuarios con los filtros aplicados.</p>
+                    </div>
+
+                    <div class="controles-paginacion">
+                        <button id="botonPaginaAnteriorUsuarios" class="btn btn-paginacion" disabled><i class="fas fa-arrow-left"></i> Anterior</button>
+                        <span id="infoPaginaUsuarios" class="info-paginacion">Página 1 de 1</span>
+                        <button id="botonPaginaSiguienteUsuarios" class="btn btn-paginacion" disabled>Siguiente <i class="fas fa-arrow-right"></i></button>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <div class="floating-buttons-container">
+            <button id="btnAgregarUsuario" class="floating-button btn-add">
+                <i class="fas fa-user-plus"></i> <span>Agregar Usuario</span>
+            </button>
+            <!--button id="btnExportarExcelUsuarios" class="floating-button btn-export">
+                <i class="fas fa-file-excel"></i> <span>Exportar a Excel</span>
+            </button>
+            <button id="btnCargaMasivaUsuarios" class="floating-button btn-import">
+                <i class="fas fa-upload"></i> <span>Carga Masiva</span>
+            </button-->
+            <button id="btnVolver" class="floating-button btn-back">
+                <i class="fas fa-arrow-left"></i> <span>Volver</span>
+            </button>
+        </div> 
+        <input type="file" id="subirArchivoUsuarios" accept=".xlsx, .xls" style="display: none;">
+
+        <footer>
+            <p>© 2025 Sistema de gestión de sercicios de seguridad. Todos los derechos reservados.</p>
+        </footer>
+
+
+    <!-- Scripts al final del body para asegurar que el DOM esté cargado -->
+    <script type="module" src="/js/Usuarios"></script>
+</body>
+</html>

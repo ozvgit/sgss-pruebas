@@ -7,6 +7,9 @@
       "hosting": {
         "pruebas": [
           "sgss-corporativo1616-pruebas"
+        ],
+        "produccion": [
+          "sgss-corporativo1616"
         ]
       }
     }

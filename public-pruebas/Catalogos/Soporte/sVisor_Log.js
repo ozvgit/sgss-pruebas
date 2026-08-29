@@ -12,14 +12,8 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const database = getDatabase(app);
 
-// Importaciones de sesionManager.js y Paginacion.js
-import {
-    obtenerIdSesion,
-    manejarSesionCerrada,
-    iniciarTemporizador,
-    actualizarActividadUsuario,
-    desloguearUsuario
-} from '../scripts/sesionManager.js';
+// Importaciones de módulos locales
+import { sessionManager } from '../scripts/sesionManager.js';
 import {
     reiniciarPaginacionPorTipo,
     obtenerPaginaDeDatos,
@@ -28,6 +22,7 @@ import {
     renderPagination
 } from '../scripts/Paginacion.js';
 import { mostrarAlerta } from '../scripts/sUtils.js';
+import { interfaceImages } from '../scripts/mainUI.js';
 
 // --- Variables Globales y Referencias al DOM ---
 let uidCreadorActual = null;
@@ -57,6 +52,7 @@ const infoPaginaLogs = document.getElementById('infoPaginaLogs');
 
 // Elemento para mostrar el temporizador
 const timerDisplay = document.getElementById('timer-value');
+const defaultBackgroundUrl = interfaceImages.length > 0 ? interfaceImages[0].url : '';
 
 //filtros de búsqueda
 const filtroOperacionInput = document.getElementById('filtroOperacion');
@@ -68,37 +64,16 @@ onAuthStateChanged(auth, async (user) => {
         uidCreadorActual = user.uid;
         console.log('UID del usuario actual:', uidCreadorActual);
 
-        // Lógica de gestión de sesión (similar a sBancos.js)
-        const miSesionId = obtenerIdSesion();
-        localStorage.setItem('sesionId', miSesionId);
+        // Lógica de gestión de sesión centralizada
+        sessionManager.registrarSesionActiva(user.uid);
 
-        const sesionesRef = ref(database, 'sesiones');
-        const sesionesSnapshot = await get(sesionesRef);
-        let sesionesUsuario = [];
-        if (sesionesSnapshot.exists()) {
-            sesionesSnapshot.forEach((childSnapshot) => {
-                if (childSnapshot.val() === user.uid) {
-                    sesionesUsuario.push(childSnapshot.key);
-                }
-            });
+        if (timerDisplay) {
+            const callbackCierre = () => sessionManager.desloguearUsuario('cierre_por_inactividad');
+            sessionManager.iniciarTemporizador(timerDisplay.id, callbackCierre);
+            document.addEventListener('mousemove', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, callbackCierre));
+            document.addEventListener('keydown', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, callbackCierre));
         }
-        await Promise.all(sesionesUsuario.map(async (sesionId) => {
-            if (sesionId !== miSesionId) {
-                const sesionRef = ref(database, `sesiones/${sesionId}`);
-                await remove(sesionRef);
-            }
-        }));
-        await set(ref(database, `sesiones/${miSesionId}`), user.uid);
-        onValue(ref(database, `sesiones/${miSesionId}`), (snapshot) => {
-            if (!snapshot.exists()) {
-                manejarSesionCerrada();
-            }
-        });
 
-
-        iniciarTemporizador(timerDisplay.id, () => desloguearUsuario());
-        document.addEventListener('mousemove', actualizarActividadUsuario);
-        document.addEventListener('keydown', actualizarActividadUsuario);
         // Inicia la carga de logs
         const logsRef = ref(database, 'sgss/logs/operaciones');
         onValue(logsRef, (snapshot) => {
@@ -113,7 +88,7 @@ onAuthStateChanged(auth, async (user) => {
     } else {
         uidCreadorActual = null;
         console.log('Usuario no autenticado.');
-        await manejarSesionCerrada();
+        await sessionManager.manejarSesionCerrada();
     }
 });
 
@@ -138,8 +113,7 @@ function getDefaultPreferences() {
         temaOscuro: false,
         tamanoFuente: 'medium',
         mostrarNotificaciones: true,
-        // URL de la imagen de fondo por defecto
-        fondoImagenUrl: 'https://firebasestorage.googleapis.com/v0/b/graduaciones-maxxicolor.firebasestorage.app/o/imagenesEmpresa%2Ffondo1.jpg?alt=media&token=a6a755c4-d4f3-4180-827c-b31bea8d20d7',
+        fondoImagenUrl: defaultBackgroundUrl,
         // Color del contenedor del logo/título por defecto
         logoTitleContainerColor: 'transparent'
     };

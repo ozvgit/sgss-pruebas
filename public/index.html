@@ -1,89 +1,130 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Welcome to Firebase Hosting</title>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sitio GGSS</title>
+    <!-- Favicon para el sitio -->
+    <link rel="icon" href="/imagenes/Logo_Ajustes.png" type="image/png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <!--link rel="stylesheet" href="./estilos/eEstilos.css"-->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="./estilos/sAccesoMoviles.css">
+    <script type="module" src="./scripts/mainUI.js"></script> 
+</head>
+<body >
+    <!--div class="global-help-icon-container">
+        <span class="info-icon help-trigger" data-help-content="Aquí va la ayuda general de la aplicación. Por ejemplo, cómo usar el catálogo, los filtros, etc.">?</span>
+    </div-->
+    <!--div id="network-status-message"></div>
+    <div id="app-content">
+        <h1>Aplicación en Línea</h1>
+        <p>...datos y botones activos...</p>
+    </div-->
 
-    <!-- update the version number as needed -->
-    <script defer src="/__/firebase/12.2.1/firebase-app-compat.js"></script>
-    <!-- include only the Firebase features as you need -->
-    <script defer src="/__/firebase/12.2.1/firebase-auth-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-database-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-firestore-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-functions-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-messaging-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-storage-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-analytics-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-remote-config-compat.js"></script>
-    <script defer src="/__/firebase/12.2.1/firebase-performance-compat.js"></script>
-    <!-- 
-      initialize the SDK after all desired features are loaded, set useEmulator to false
-      to avoid connecting the SDK to running emulators.
-    -->
-    <script defer src="/__/firebase/init.js?useEmulator=true"></script>
-
-    <style media="screen">
-      body { background: #ECEFF1; color: rgba(0,0,0,0.87); font-family: Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; }
-      #message { background: white; max-width: 360px; margin: 100px auto 16px; padding: 32px 24px; border-radius: 3px; }
-      #message h2 { color: #ffa100; font-weight: bold; font-size: 16px; margin: 0 0 8px; }
-      #message h1 { font-size: 22px; font-weight: 300; color: rgba(0,0,0,0.6); margin: 0 0 16px;}
-      #message p { line-height: 140%; margin: 16px 0 24px; font-size: 14px; }
-      #message a { display: block; text-align: center; background: #039be5; text-transform: uppercase; text-decoration: none; color: white; padding: 16px; border-radius: 4px; }
-      #message, #message a { box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24); }
-      #load { color: rgba(0,0,0,0.4); text-align: center; font-size: 13px; }
-      @media (max-width: 600px) {
-        body, #message { margin-top: 0; background: white; box-shadow: none; }
-        body { border-top: 16px solid #ffa100; }
-      }
-    </style>
-  </head>
-  <body>
-    <div id="message">
-      <h2>Welcome</h2>
-      <h1>Firebase Hosting Setup Complete - Productivo</h1>
-      <p>You're seeing this because you've successfully setup Firebase Hosting. Now it's time to go build something extraordinary!</p>
-      <a target="_blank" href="https://firebase.google.com/docs/hosting/">Open Hosting Documentation</a>
+    <div class="main-title-container">
+           <h1 id="tituloPrincipal">Control de Accesos v1.0</h1>
     </div>
-    <p id="load">Firebase SDK Loading&hellip;</p>
+    <div class="contenedor">
 
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        const loadEl = document.querySelector('#load');
-        // // 🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥
-        // // The Firebase SDK is initialized and available here!
-        //
-        // firebase.auth().onAuthStateChanged(user => { });
-        // firebase.database().ref('/path/to/ref').on('value', snapshot => { });
-        // firebase.firestore().doc('/foo/bar').get().then(() => { });
-        // firebase.functions().httpsCallable('yourFunction')().then(() => { });
-        // firebase.messaging().requestPermission().then(() => { });
-        // firebase.storage().ref('/path/to/ref').getDownloadURL().then(() => { });
-        // firebase.analytics(); // call to activate
-        // firebase.analytics().logEvent('tutorial_completed');
-        // firebase.performance(); // call to activate
-        //
-        // // 🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥
+        <div class="main-login-wrapper">
+            <div class="logo-side">
+                <img src="./assets/logo_2025_blanco.png" alt="Logo de la empresa" class="main-logo-image" >
+            </div>
+            <div class="login-container">
+                <div class="login-header">
+                    <h2>Iniciar Sesión</h2>
+                </div>
+                <form id="loginForm" autocomplete="off">
+                    <input type="text" id="email" placeholder="Correo electrónico" required autocomplete="off" name="fake-username">
+                    <div class="password-container"> 
+                        <input type="password" id="password" placeholder="Contraseña" required autocomplete="off" name="fake-username">
+                        <span class="toggle-password" id="togglePassword">&#x1F5E8;</span> 
+                    </div>
+                    <div class="verification-controls">
+                        <input type="checkbox" id="verificationCheck" disabled>
+                        <!--label for="verificationCheck"></label-->
+                        
+                        <button type="button" id="openVerificationPopup" class="verification-button">Verificar</button>
+                    </div>
+                    <button type="submit">Entrar</button>
+                    <a href="#" id="enlaceOlvidoContrasena" 
+                    style="margin-top: 10px; 
+                            display: block; 
+                            text-align: left; 
+                            color: rgb(8, 0, 0); 
+                            text-decoration: none; 
+                            font-weight: bold;
+                            
+                            /* ✅ CAMBIOS CLAVE: Fondo más brillante y esquinas redondeadas */
+                            background-color: #e8e8e8; 
+                            border-radius: 4px; /* Suavemente redondeado */
+                            
+                            padding: 5px 10px; /* Ajustamos el padding horizontal */
+                            width: 90%;">
+                        ¿Olvidaste tu contraseña?
+                    </a>
+                    <p id="login-error" style="color: red;"></p>
+                    <p id="verification-needed" style="color: orange; display: none; margin-top: 10px;">Tu correo electrónico no ha sido verificado. Por favor, revisa tu bandeja de entrada y haz clic en el enlace de verificación.</p>
+                    <button type="button" id="resendVerification" style="display: none; margin-top: 10px;">Reenviar Correo de Verificación</button>
+                </form-->
 
-        try {
-          let app = firebase.app();
-          let features = [
-            'auth', 
-            'database', 
-            'firestore',
-            'functions',
-            'messaging', 
-            'storage', 
-            'analytics', 
-            'remoteConfig',
-            'performance',
-          ].filter(feature => typeof app[feature] === 'function');
-          loadEl.textContent = `Firebase SDK loaded with ${features.join(', ')}`;
-        } catch (e) {
-          console.error(e);
-          loadEl.textContent = 'Error loading the Firebase SDK, check the console.';
-        }
-      });
-    </script>
-  </body>
+                <!--form id="loginForm" autocomplete="off">
+                    <input type="text" id="email" placeholder="Correo electrónico" required autocomplete="off" name="fake-username">
+                    
+                    <div class="password-container"> 
+                        <input type="password" id="password" placeholder="Contraseña" required autocomplete="off" name="fake-username">
+                        <span class="toggle-password" id="togglePassword">&#x1F5E8;</span> 
+                    </div>
+
+                    <div class="verification-controls" style="
+                        display: flex; 
+                        align-items: center; 
+                        gap: 10px; 
+                        background: #f9f9f9; 
+                        padding: 10px; 
+                        border-radius: 5px; 
+                        margin-bottom: 15px;
+                        border: 1px solid #ddd;">
+                        
+                        <input type="checkbox" id="verificationCheck" disabled style="width: 20px; height: 20px; margin: 0;">
+                        <span style="font-size: 0.9em; color: #555; flex-grow: 1;">Validación de seguridad</span>
+                        <button type="button" id="openVerificationPopup" class="verification-button" style="margin: 0; padding: 5px 15px;">Verificar</button>
+                    </div>
+
+                    <button type="submit" style="width: 100%;">Entrar</button>
+
+                    <a href="#" id="enlaceOlvidoContrasena" style="margin-top: 10px; display: block; text-align: left; color: rgb(8, 0, 0); text-decoration: none; font-weight: bold; background-color: #e8e8e8; border-radius: 4px; padding: 5px 10px; width: 90%;">
+                        ¿Olvidaste tu contraseña?
+                    </a>
+
+                    <p id="login-error" style="color: red;"></p>
+                    <p id="verification-needed" style="color: orange; display: none; margin-top: 10px;">Tu correo electrónico no ha sido verificado.</p>
+                    <button type="button" id="resendVerification" style="display: none; margin-top: 10px;">Reenviar Correo de Verificación</button>
+                </form-->
+
+                <!--div id="codeVerification" style="display: none">
+                    <p style="color: green;">Hemos enviado un código de acceso a tu correo electrónico.</p>
+                    <input type="text" id="accessCode" placeholder="Ingresa el código" required style="margin-bottom: 10px;">
+                    <button type="button" id="verifyCodeButton">Verificar Código y Acceder</button>
+                    <p id="code-error" style="color: red;"></p>
+                    <button type="button" id="resendAccessCode" >Reenviar Código de Acceso</button>
+                    <p></p>a
+                    <button type="button" id="logoutButton">Cerrar Sesión</button>
+                </div-->
+            </div>
+        </div>        
+    </div>
+    <button id="settings-button" class="settings-icon-button help-trigger">
+        <img src="./imagenes/Logo_Ajustes.png" alt="Ajustes" class="settings-icon-img">
+     </button>
+
+    <div id="help-tooltip"></div>
+
+    <button id="logoutButton" style="display: none;">Cerrar Sesión</button>
+    <div style="text-align: center; margin-top: 30px; padding-bottom: 20px;">
+        <p style="font-size: 0.8em; color: #888;">&copy; 2025 OSZV-JIRH Corporativo. Todos los derechos reservados.</p>
+    </div>
+    <script type="module" src="./Acceso/sAcceso.js"></script>
+</body>
 </html>

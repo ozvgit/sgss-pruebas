@@ -1,146 +1,118 @@
 // 1. Importaciones de Firebase y configuración
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
-import { getDatabase, ref, push, set, onValue, update, remove, query, orderByChild, equalTo, get, child } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
-import { firebaseConfig } from '../scripts/sConfig.js'; // Importa la configuración de Firebase
-const app = initializeApp(firebaseConfig); // Inicializa la app de Firebase
-const auth = getAuth(app); // Obtiene la instancia de autenticación
-const database = getDatabase(app); // Obtiene la instancia de Realtime Database
+import { getDatabase, ref, get } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
+import { firebaseConfig } from '../../scripts/sConfig.js';
+
+// 2. Importaciones de utilidades
 import {
     obtenerIdSesion,
     manejarSesionCerrada,
     iniciarTemporizador,
     actualizarActividadUsuario,
     desloguearUsuario
-} from '../../../scripts/sesionManager.js';
+} from '../../scripts/sesionManager.js';
 import {
     reiniciarPaginacionPorTipo,
     obtenerPaginaDeDatos,
     avanzarPagina,
     retrocederPagina
-} from '../scripts/Paginacion.js'; // Asegúrate de que la ruta sea correcta si es '../Ventas/Paginacion.js'
-import { mostrarAlerta, cerrarAlerta } from '../scripts/sUtils.js';
-import { registrarLog } from '../scripts/slogManager.js';
+} from '../../scripts/Paginacion.js';
+import { mostrarAlerta, cerrarAlerta } from '../../scripts/sUtils.js';
+import { registrarLog } from '../../scripts/slogManager.js';
+import { interfaceImages } from '../../scripts/mainUI.js';
 
-// 2. Referencias al DOM
-//Titulo
-const tituloPrincipalElement = document.getElementById('tituloPrincipal'); 
-const timerDisplay = document.getElementById('timer-value'); // Para el display del temporizador
-//Formulario
+// 3. Inicialización de Firebase
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const database = getDatabase(app);
+
+// 4. Referencias al DOM
+const timerDisplay = document.getElementById('timer-value');
 const seccionCrud = document.getElementById('seccion-crud');
 const contenedorFormulario = document.getElementById('contenedorFormulario');
-const tituloFormulario = document.getElementById('tituloFormulario'); 
+const tituloFormulario = document.getElementById('tituloFormulario');
 const formulario = document.getElementById('formulario');
 const idInput = document.getElementById('id');
 const claveInput = document.getElementById('clave');
 const descripcionInput = document.getElementById('descripcion');
-//const tiposelect = document.getElementById('tipo');
+const tipoSelect = document.getElementById('tipo');
+const estatuselect = document.getElementById('estatus');
 const btnGuardar = document.getElementById('btnGuardar');
 const btnCancelarFormulario = document.getElementById('btnCancelarFormulario');
-//Busqueda
 const contenedorResultadosBusqueda = document.querySelector('.contenedor-resultados-busqueda');
 const inputBusqueda = document.getElementById('inputBusqueda');
-//const filtroEstatusBusqueda = document.getElementById('filtroEstatusBusqueda');
-//Tarjetas
+const filtroTipoBusqueda = document.getElementById('filtroTipoBusqueda');
 const contenedorTarjetas = document.getElementById('contenedorTarjetas');
 const mensajeCargando = document.getElementById('mensajeCargando');
 const mensajeSin = document.getElementById('mensajeSin');
-//Paginación
 const botonPaginaAnterior = document.getElementById('botonPaginaAnterior');
 const infoPagina = document.getElementById('infoPagina');
 const botonPaginaSiguiente = document.getElementById('botonPaginaSiguiente');
-//Botones Flotantes
-let floatingButtonsContainer = document.querySelector('.floating-buttons-container'); // Contenedor de los botones flotantes
+let floatingButtonsContainer = document.querySelector('.floating-buttons-container');
 let btnVolver = document.getElementById('btnVolver');
 const btnAgregar = document.getElementById('btnAgregar');
 const btnExportarExcel = document.getElementById('btnExportarExcel');
 
-// 3. Variables Globales 
+// 5. Variables Globales
 let uidCreadorActual = null;
-let idEditando = null; // Renombrado de EditandoId a idEditando
+let idEditando = null;
+let _todosLosOriginales = [];
+let _FiltradosActuales = [];
+let _FiltradosParaExportar = [];
+
+export let ESTATUS_CATALOGO_MAP_ID_TO_DESC = {};
+export let ESTATUS_CATALOGO_MAP_DESC_TO_ID = {};
+export let estatusDisponiblesCatalogo = [];
 let estatusLoadingPromise = null;
-let ESTATUS_CATALOGO_MAP_ID_TO_DESC = {};
-let ESTATUS_CATALOGO_MAP_DESC_TO_ID = {};
-let estatusDisponiblesCatalogo = [];
+const defaultBackgroundUrl = interfaceImages[0].url;
 
-let _todosLosOriginales = []; // Cache de todos los  sin filtrar
-let _FiltradosActuales = []; //  después de aplicar filtros
-let _FiltradosParaExportar = []; //  para exportar (igual que _FiltradosActuales después del filtro)
-
-// Mapeo de estatus y lista de estatus disponibles
-const ENCABEZADOS_REQUERIDOS_ = ['clave', 'descripcion'];
+// =================================================================
+// FUNCIONES DE INTERFAZ Y PREFERENCIAS (Reutilizadas)
+// =================================================================
 
 function obtenerPreferenciasActuales() {
     try {
         const preferenciasGuardadas = localStorage.getItem('interfazPreferencias');
-        if (preferenciasGuardadas) {
-            // Fusiona con valores predeterminados para asegurar que todas las claves existan.
-            // Esto es útil si en el futuro añades nuevas preferencias.
-            return { ...getDefaultPreferences(), ...JSON.parse(preferenciasGuardadas) };
-        }
+        return preferenciasGuardadas ? { ...getDefaultPreferences(), ...JSON.parse(preferenciasGuardadas) } : getDefaultPreferences();
     } catch (error) {
-        console.error('Error al cargar preferencias de interfaz desde localStorage:', error);
+        console.error('Error al cargar preferencias:', error);
+        return getDefaultPreferences();
     }
-    // Si no hay preferencias guardadas o hay un error, devuelve las predeterminadas.
-    return getDefaultPreferences();
 }
 
 function getDefaultPreferences() {
     return {
         temaOscuro: false,
         tamanoFuente: 'medium',
-        mostrarNotificaciones: true,
-        // URL de la imagen de fondo por defecto
-        fondoImagenUrl: 'https://firebasestorage.googleapis.com/v0/b/graduaciones-maxxicolor.firebasestorage.app/o/imagenesEmpresa%2Ffondo1.jpg?alt=media&token=a6a755c4-d4f3-4180-827c-b31bea8d20d7',
-        // Color del contenedor del logo/título por defecto
+        fondoImagenUrl: defaultBackgroundUrl,
         logoTitleContainerColor: 'transparent'
     };
 }
 
 function aplicarPreferencias(preferencias) {
     const body = document.body;
-    // Ahora apuntamos directamente al H1 con id="tituloPrincipal"
-    const tituloPrincipalElement = document.getElementById('tituloPrincipal'); 
-
-    // Aplicar tema oscuro
-    if (preferencias.temaOscuro) {
-        body.classList.add('tema-oscuro');
-    } else {
-        body.classList.remove('tema-oscuro');
-    }
-
-    // Aplicar tamaño de fuente
+    const tituloPrincipalElement = document.getElementById('tituloPrincipal');
+    body.classList.toggle('tema-oscuro', preferencias.temaOscuro);
     body.classList.remove('fuente-small', 'fuente-medium', 'fuente-large');
     body.classList.add(`fuente-${preferencias.tamanoFuente}`);
-
-    // Aplicar imagen de fondo al body
-    if (preferencias.fondoImagenUrl) {
-        body.style.backgroundImage = `url('${preferencias.fondoImagenUrl}')`;
-        body.style.backgroundSize = 'cover';
-        body.style.backgroundRepeat = 'no-repeat';
-        body.style.backgroundPosition = 'center center';
-        body.style.backgroundAttachment = 'fixed';
-    } else {
-        body.style.backgroundImage = 'none';
-    }
-
-    // Aplicar color al #tituloPrincipal
+    body.style.backgroundImage = preferencias.fondoImagenUrl ? `url('${preferencias.fondoImagenUrl}')` : 'none';
     if (tituloPrincipalElement) {
         tituloPrincipalElement.style.backgroundColor = preferencias.logoTitleContainerColor || 'transparent';
     }
-    console.log('Preferencias de interfaz aplicadas desde s.js:', preferencias);
 }
 
-/*
-async function cargarEstatusCatalogo() {
-    if (estatusLoadingPromise) {
-        return estatusLoadingPromise; // Devuelve la promesa existente si ya está en curso
-    }
+// =================================================================
+// FUNCIONES DE CARGA DE DATOS
+// =================================================================
+
+async function cargarEstatusDeConfiguracion() {
+    if (estatusLoadingPromise) return estatusLoadingPromise;
 
     estatusLoadingPromise = new Promise(async (resolve, reject) => {
         try {
             const estatusRef = ref(database, 'sgss/catalogos/estatus');
-            const snapshot = await get(estatusRef); // Usamos get() para una sola lectura
+            const snapshot = await get(estatusRef);
 
             ESTATUS_CATALOGO_MAP_ID_TO_DESC = {};
             ESTATUS_CATALOGO_MAP_DESC_TO_ID = {};
@@ -150,313 +122,197 @@ async function cargarEstatusCatalogo() {
                 snapshot.forEach(childSnapshot => {
                     const estatus = childSnapshot.val();
                     const estatusId = childSnapshot.key;
-                    if (estatus.tipo === 'catalogo') { // Filtrar por tipo 'catalogo'
+
+                    // Llenar el mapa con TODOS los estatus para asegurar que la descripción se muestre correctamente
+                    ESTATUS_CATALOGO_MAP_ID_TO_DESC[estatusId] = estatus.descripcion;
+
+                    if (estatus.tipo === 'catalogo') {
                         estatusDisponiblesCatalogo.push({ id: estatusId, descripcion: estatus.descripcion });
-                        ESTATUS_CATALOGO_MAP_ID_TO_DESC[estatusId] = estatus.descripcion;
                         ESTATUS_CATALOGO_MAP_DESC_TO_ID[estatus.descripcion] = estatusId;
                     }
                 });
-                // Ordenar estatus por descripción alfabéticamente
                 estatusDisponiblesCatalogo.sort((a, b) => a.descripcion.localeCompare(b.descripcion));
-                console.log("Estatus de catálogo cargados:", estatusDisponiblesCatalogo);
-            } else {
-                console.log("No hay estatus disponibles en el catálogo.");
             }
             resolve();
         } catch (error) {
-            console.error("Error al cargar estatus de catálogo:", error);
-            Swal.fire('Error', 'No se pudieron cargar los estatus de catálogo.', 'error');
+            console.error("Error al cargar estatus de configuración:", error);
+            Swal.fire('Error', 'No se pudieron cargar los estatus de configuración.', 'error');
             reject(error);
         } finally {
-            estatusLoadingPromise = null; // Reinicia la promesa para futuras cargas si es necesario
+            estatusLoadingPromise = null;
         }
     });
     return estatusLoadingPromise;
 }
-*/
-/*
-function llenarFiltrosTipo() {
-    filtroEstatusBusqueda.innerHTML = '<option value="todos">Todos los Estatus</option>';
-    // El select de formulario (estatuselect) se llena en mostrarFormulario
 
-    estatusDisponiblesCatalogo.forEach(estatus => {
-        const optionFiltro = document.createElement('option');
-        optionFiltro.value = estatus.id;
-        optionFiltro.textContent = estatus.descripcion;
-        filtroEstatusBusqueda.appendChild(optionFiltro);
-    });
-}
-*/
 async function cargarCatalogo(reiniciarPaginacionYFiltros = false) {
-    // 1. Mostrar mensaje de carga y ocultar mensaje de "sin datos"
     mostrarMensajeCarga(true);
     mostrarMensajeSin(false);
 
-    // 2. Asegurarse de que los estatus estén cargados antes de proceder
-    /*
     try {
-        await cargarEstatusCatalogo();
-        console.log("DEPURACIÓN: Los estatus están listos antes de cargar .");
+        await cargarEstatusDeConfiguracion();
     } catch (error) {
-        console.error("ERROR: No se pudieron cargar los estatus necesarios para cargar :", error);
-        Swal.fire('Error', 'No se pudieron cargar los catálogos de estatus necesarios para mostrar los .', 'error');
-        mostrarMensajeCarga(false); // Ocultar mensaje de carga en caso de error
-        return; // Detener la ejecución si los estatus no se cargaron
+        mostrarMensajeCarga(false);
+        return;
     }
-    */
 
-    // 3. Cargar los  originales solo si es necesario (reiniciar o si no están cargados)
-    if (reiniciarPaginacionYFiltros || !_todosLosOriginales || _todosLosOriginales.length === 0) {
+    if (reiniciarPaginacionYFiltros || _todosLosOriginales.length === 0) {
         try {
             const Ref = ref(database, 'sgss/catalogos/estatus');
-            const snapshot = await get(Ref); // Lee los datos una sola vez
-
+            const snapshot = await get(Ref);
             _todosLosOriginales = [];
             if (snapshot.exists()) {
                 snapshot.forEach(childSnapshot => {
-                    const item = { id: childSnapshot.key, ...childSnapshot.val() };
-                    if (item.tipo === 'catalogo') { // <-- LÍNEA AGREGADA: Filtra por tipo
-                        _todosLosOriginales.push(item);
-                    }
+                    _todosLosOriginales.push({
+                        id: childSnapshot.key,
+                        ...childSnapshot.val()
+                    });
                 });
-            } else {
-                _todosLosOriginales = [];
-                console.log("DEPURACIÓN: No se encontraron estatus en la DB.");
             }
-            console.log("DEPURACIÓN: Estatus originales de tipo 'catalogo' cargados desde DB:", _todosLosOriginales.length);
         } catch (error) {
-            console.error("Error al cargar  originales desde Firebase:", error);
-            // Usar Swal.fire directamente como ya lo haces en s.js
-            Swal.fire('Error', 'No se pudieron cargar los  originales.', 'error');
-            _todosLosOriginales = []; // Asegurarse de que esté vacío en caso de error
+            console.error("Error al cargar estatus desde Firebase:", error);
+            Swal.fire('Error', 'No se pudieron cargar los datos de estatus.', 'error');
+            _todosLosOriginales = [];
         }
     }
 
-    // 4. Ordenar, filtrar y copiar para exportación
     _todosLosOriginales.sort((a, b) => a.clave.localeCompare(b.clave));
     _FiltradosActuales = aplicarFiltros(_todosLosOriginales);
-    _FiltradosParaExportar = [..._FiltradosActuales]; // Copia para la exportación
+    _FiltradosParaExportar = [..._FiltradosActuales];
 
-    // 5. Reiniciar paginación si se solicita
     if (reiniciarPaginacionYFiltros) {
         reiniciarPaginacionPorTipo('estatus', _FiltradosActuales.length);
     }
 
-    // 6. Obtener y renderizar la página actual de  filtrados
-    const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual: currentP, totalPaginas: totalP } =
+    const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } =
         obtenerPaginaDeDatos('estatus', _FiltradosActuales);
 
-    // 7. Manejar caso sin  filtrados (después de la paginación)
-    if (items.length === 0) {
-        renderizarTarjetas(items); // Renderiza un contenedor vacío
-        // Se pasan los parámetros de paginación directamente
-        actualizarBotonesPaginacion(hayPaginaAnterior, hayPaginaSiguiente, currentP, totalP);
-        mostrarMensajeSin(true); // Mostrar el mensaje de "sin "
-        mostrarMensajeCarga(false); // Ocultar el mensaje de carga
-        return; // Salir de la función
-    }
-
-    // 8. Renderizar los ítems de la página actual y actualizar botones de paginación
     renderizarTarjetas(items);
-    // Se pasan los parámetros de paginación directamente
-    actualizarBotonesPaginacion(hayPaginaAnterior, hayPaginaSiguiente, currentP, totalP);
-    mostrarMensajeCarga(false); // Ocultar el mensaje de carga
+    actualizarBotonesPaginacion(hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas);
+    mostrarMensajeCarga(false);
+    mostrarMensajeSin(items.length === 0);
 }
 
 function aplicarFiltros(estatus) {
-    let Filtrados = [...estatus];
+    let filtrados = [...estatus];
     const textoBusqueda = inputBusqueda.value.toLowerCase();
-    //const idFiltroEstatus = filtroEstatusBusqueda.value;
+    const tipoFiltro = filtroTipoBusqueda.value;
 
     if (textoBusqueda) {
-        Filtrados = Filtrados.filter(estatus =>
-            estatus.clave.toLowerCase().includes(textoBusqueda) ||
-            estatus.descripcion.toLowerCase().includes(textoBusqueda)
+        filtrados = filtrados.filter(item =>
+            item.clave.toLowerCase().includes(textoBusqueda) ||
+            item.descripcion.toLowerCase().includes(textoBusqueda)
         );
     }
 
-    //if (idFiltroEstatus && idFiltroEstatus !== 'todos') {
-    //    Filtrados = Filtrados.filter( estatus => estatus.id_estatus === idFiltroEstatus);
-    //}
-    return Filtrados;
+    if (tipoFiltro && tipoFiltro !== 'todos') {
+        filtrados = filtrados.filter(item => item.tipo === tipoFiltro);
+    }
+    return filtrados;
 }
 
-//Funciones Tarjetas
+// =================================================================
+// FUNCIONES DE RENDERIZADO (TARJETAS, MENSAJES, PAGINACIÓN)
+// =================================================================
+
 function renderizarTarjetas(estatus) {
     contenedorTarjetas.innerHTML = '';
-    if (estatus.length === 0) {
-        return;
-    }
+    if (estatus.length === 0) return;
 
-    estatus.forEach( estatus => {
+    estatus.forEach(item => {
         const card = document.createElement('div');
-        card.classList.add('card'); // Asume que tienes estilos para .card-
-        // Estilos para apilar verticalmente y con bordes
-        card.style.marginBottom = '15px'; // Espacio entre tarjetas
-        card.style.border = '1px solid #ddd'; // Borde suave
-        card.style.borderRadius = '8px'; // Bordes redondeados
-        card.style.padding = '15px'; // Relleno interno
-        card.style.boxShadow = '0 2px 5px rgba(0,0,0,0.1)'; // Sombra suave
-        card.style.minHeight = '120px'; // Altura mínima para uniformidad
-        card.style.display = 'flex';
-        card.style.flexDirection = 'column';
-        card.style.justifyContent = 'space-between'; // Distribuye el espacio verticalmente
+        card.className = 'card';
+        // Aplicar estilos directamente para mantener la consistencia visual
+        Object.assign(card.style, {
+            marginBottom: '15px', border: '1px solid #ddd', borderRadius: '8px',
+            padding: '15px', boxShadow: '0 2px 5px rgba(0,0,0,0.1)', minHeight: '120px',
+            display: 'flex', flexDirection: 'column', justifyContent: 'space-between'
+        });
 
-        const descripcionEstatus = ESTATUS_CATALOGO_MAP_ID_TO_DESC[estatus.id_estatus] || 'Desconocido';
-        const claseEstatus = descripcionEstatus.toLowerCase() === 'activo' ? 'estatus-activa' : 'estatus-inactiva';
+        const descripcionEstatusRegistro = ESTATUS_CATALOGO_MAP_ID_TO_DESC[item.id_estatus] || 'Desconocido';
+        const claseEstatus = descripcionEstatusRegistro.toLowerCase() === 'activo' ? 'estatus-activa' : 'estatus-inactiva';
 
         card.innerHTML = `
             <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <h3 style="margin: 0;"><span class="card-clave">${estatus.clave}</span> ${estatus.descripcion}</h3>
+                <h3 style="margin: 0;"><span class="card-clave">${item.clave}</span> - ${item.descripcion}</h3>
                 <div class="card-actions-start" style="display: flex; gap: 8px;">
-                    <button class="btn-editar" data-id="${estatus.id}" title="Editar">
-                        <i class="fas fa-pencil-alt"></i>
-                    </button>
-                    <button class="btn-eliminar" data-id="${estatus.id}" title="Eliminar">
-                        <i class="fas fa-trash-alt"></i>
-                    </button>
+                    <button class="btn-editar" data-id="${item.id}" title="Editar"><i class="fas fa-pencil-alt"></i></button>
+                    <button class="btn-eliminar" data-id="${item.id}" title="Eliminar"><i class="fas fa-trash-alt"></i></button>
                 </div>
+            </div>
+            <div class="card-body">
+                <p style="margin: 0;"><strong>Tipo:</strong> <span style="font-weight: bold; color: #0056b3;">${item.tipo}</span></p>
+                <p style="margin: 0;"><strong>Descripción del Estatus:</strong> <span class="card-estatus ${claseEstatus}">${descripcionEstatusRegistro}</span></p>
             </div>
         `;
 
         contenedorTarjetas.appendChild(card);
 
-        // Aplicar estilos a los botones de editar y eliminar para que se parezcan a los de productos
         const btnEditar = card.querySelector('.btn-editar');
         const btnEliminar = card.querySelector('.btn-eliminar');
 
-        // Estilos comunes para ambos botones: circular, pequeño, con sombra
         const commonButtonStyle = `
-            width: 36px; /* Tamaño del botón */
-            height: 36px; /* Tamaño del botón */
-            border-radius: 50%; /* Hacerlo circular */
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: none;
-            cursor: pointer;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2); /* Sombra sutil */
-            transition: background-color 0.3s ease, transform 0.2s ease;
-            font-size: 16px; /* Tamaño del icono */
-            color: white; /* Color del icono */
+            width: 36px; height: 36px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; border: none; cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: background-color 0.3s ease, transform 0.2s ease;
+            font-size: 16px; color: white;
         `;
 
-        btnEditar.style.cssText = `
-            ${commonButtonStyle}
-            background-color: #ff9800; /* Naranja/Amarillo para editar */
-        `;
-        btnEliminar.style.cssText = `
-            ${commonButtonStyle}
-            background-color: #f44336; /* Rojo para eliminar */
-        `;
+        btnEditar.style.cssText = `${commonButtonStyle} background-color: #ff9800;`;
+        btnEliminar.style.cssText = `${commonButtonStyle} background-color: #f44336;`;
 
-        // Hover effects
-        btnEditar.addEventListener('mouseover', () => {
-            btnEditar.style.backgroundColor = '#e68900'; // Naranja más oscuro al pasar el ratón
-            btnEditar.style.transform = 'scale(1.05)';
-        });
-        btnEditar.addEventListener('mouseout', () => {
-            btnEditar.style.backgroundColor = '#ff9800';
-            btnEditar.style.transform = 'scale(1)';
-        });
+        const addHoverEffect = (btn, hoverColor, originalColor) => {
+            btn.addEventListener('mouseover', () => {
+                btn.style.backgroundColor = hoverColor;
+                btn.style.transform = 'scale(1.05)';
+            });
+            btn.addEventListener('mouseout', () => {
+                btn.style.backgroundColor = originalColor;
+                btn.style.transform = 'scale(1)';
+            });
+        };
 
-        btnEliminar.addEventListener('mouseover', () => {
-            btnEliminar.style.backgroundColor = '#d32f2f'; // Rojo más oscuro al pasar el ratón
-            btnEliminar.style.transform = 'scale(1.05)';
-        });
-        btnEliminar.addEventListener('mouseout', () => {
-            btnEliminar.style.backgroundColor = '#f44336';
-            btnEliminar.style.transform = 'scale(1)';
-        });
+        addHoverEffect(btnEditar, '#e68900', '#ff9800');
+        addHoverEffect(btnEliminar, '#d32f2f', '#f44336');
 
-
-        card.querySelector('.btn-editar').addEventListener('click', () => editar(estatus.id));
-        card.querySelector('.btn-eliminar').addEventListener('click', () => eliminar(estatus.id));
+        btnEditar.addEventListener('click', () => editar(item.id));
+        btnEliminar.addEventListener('click', () => eliminar(item.id));
     });
 }
 
 function mostrarMensajeCarga(mostrar) {
     mensajeCargando.style.display = mostrar ? 'block' : 'none';
-    if (mostrar) {
-        mensajeSin.style.display = 'none'; // Ocultar "sin datos" mientras carga
-    }
+    if (mostrar) mensajeSin.style.display = 'none';
 }
 
 function mostrarMensajeSin(mostrar) {
     mensajeSin.style.display = mostrar ? 'block' : 'none';
 }
 
-//Funciones Paginación
 function actualizarBotonesPaginacion(hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas) {
     botonPaginaAnterior.disabled = !hayPaginaAnterior;
     botonPaginaSiguiente.disabled = !hayPaginaSiguiente;
     infoPagina.textContent = `Página ${paginaActual} de ${totalPaginas}`;
 }
 
-//Funciones Formulario
-function mostrarFormulario( estatus = null) {
+// =================================================================
+// FUNCIONES DE FORMULARIO
+// =================================================================
+
+function mostrarFormulario(item = null) {
     contenedorFormulario.style.display = 'block';
-    seccionCrud.scrollIntoView({ behavior: 'smooth', block: 'start' }); // Desplazar a la vista del formulario
+    seccionCrud.scrollIntoView({ behavior: 'smooth' });
+    if (contenedorResultadosBusqueda) contenedorResultadosBusqueda.style.display = 'none';
+    if (floatingButtonsContainer) floatingButtonsContainer.style.display = 'none';
 
-    // Ocultar el contenedor de resultados de búsqueda
-    if (contenedorResultadosBusqueda) {
-        contenedorResultadosBusqueda.style.display = 'none';
-    }
-
-    // Aplicar fondo negro semi-transparente y color de texto blanco al formulario
-    contenedorFormulario.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
-    contenedorFormulario.style.color = 'white'; // Para que las etiquetas sean visibles
-
-    // Estilos para el botón Guardar
-    btnGuardar.style.backgroundColor = '#4CAF50'; // Verde
-    btnGuardar.style.color = 'white';
-    btnGuardar.style.padding = '10px 20px';
-    btnGuardar.style.border = 'none';
-    btnGuardar.style.borderRadius = '5px';
-    btnGuardar.style.cursor = 'pointer';
-    btnGuardar.style.marginRight = '10px';
-    btnGuardar.style.fontSize = '16px';
-    btnGuardar.style.fontWeight = 'bold';
-    btnGuardar.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
-    btnGuardar.style.transition = 'background-color 0.3s ease';
-
-    // Estilos para el botón Cancelar
-    btnCancelarFormulario.style.backgroundColor = '#f44336'; // Rojo
-    btnCancelarFormulario.style.color = 'white';
-    btnCancelarFormulario.style.padding = '10px 20px';
-    btnCancelarFormulario.style.border = 'none';
-    btnCancelarFormulario.style.borderRadius = '5px';
-    btnCancelarFormulario.style.cursor = 'pointer';
-    btnCancelarFormulario.style.fontSize = '16px';
-    btnCancelarFormulario.style.fontWeight = 'bold';
-    btnCancelarFormulario.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
-    btnCancelarFormulario.style.transition = 'background-color 0.3s ease';
-
-    // Aplicar margen inferior a los elementos del formulario para separación
-    const formElements = formulario.querySelectorAll('label, input, select');
-    formElements.forEach(element => {
-        element.style.marginBottom = '10px'; // Añade un margen inferior a cada elemento
-    });
-    // Asegurarse de que los contenedores de los campos también tengan espacio si es necesario
-    const formGroups = formulario.querySelectorAll('div'); // Asumiendo que los campos están en divs
-    formGroups.forEach(group => {
-        group.style.marginBottom = '10px';
-    });
-
-    // Limpiar formulario
     formulario.reset();
     idInput.value = '';
     idEditando = null;
-    tituloFormulario.textContent = 'Agregar Nuevo ';
+    tituloFormulario.textContent = 'Agregar Nuevo Estatus';
 
-    // Restablecer el campo de clave a su estado predeterminado
     claveInput.readOnly = false;
-    claveInput.style.backgroundColor = ''; // Restablece el color de fondo
-    claveInput.style.color = ''; // Restablece el color del texto
-    claveInput.style.fontWeight = ''; // Restablece el peso de la fuente
+    Object.assign(claveInput.style, { backgroundColor: '', color: '', fontWeight: '' });
 
-    /*
-    // Llenar el select de estatus
     estatuselect.innerHTML = '';
     estatusDisponiblesCatalogo.forEach(estatus => {
         const option = document.createElement('option');
@@ -464,32 +320,21 @@ function mostrarFormulario( estatus = null) {
         option.textContent = estatus.descripcion;
         estatuselect.appendChild(option);
     });
-    */
-    if (floatingButtonsContainer) {
-        floatingButtonsContainer.style.display = 'none';
-    }
 
-    if (estatus) {
-        tituloFormulario.textContent = 'Editar ';
-        idInput.value = estatus.id;
-        idEditando = estatus.id;
-        claveInput.value = estatus.clave;
-        descripcionInput.value = estatus.descripcion;
-        //estatuselect.value = estatus.id_estatus;
+    if (item) {
+        tituloFormulario.textContent = 'Editar Estatus';
+        idInput.value = item.id;
+        idEditando = item.id;
+        claveInput.value = item.clave;
+        descripcionInput.value = item.descripcion;
+        tipoSelect.value = item.tipo;
+        estatuselect.value = item.id_estatus;
 
-        // --- INICIO: Nuevos estilos para el campo de clave en modo edición ---
-        claveInput.readOnly = true; // Hace el campo no editable
-        claveInput.style.backgroundColor = '#FFFACD'; // Amarillo canario (lemon chiffon)
-        claveInput.style.color = 'black'; // Texto negro
-        claveInput.style.fontWeight = 'bold'; // Texto en negrita
-        // --- FIN: Nuevos estilos ---
-
+        claveInput.readOnly = true;
+        Object.assign(claveInput.style, { backgroundColor: '#FFFACD', color: 'black', fontWeight: 'bold' });
     } else {
-        // Establecer un estatus por defecto si se está agregando uno nuevo
         const idActivo = ESTATUS_CATALOGO_MAP_DESC_TO_ID['activo'];
-        if (idActivo) {
-            estatuselect.value = idActivo;
-        }
+        if (idActivo) estatuselect.value = idActivo;
     }
 }
 
@@ -497,459 +342,232 @@ function ocultarFormulario() {
     contenedorFormulario.style.display = 'none';
     formulario.reset();
     idEditando = null;
-    if (floatingButtonsContainer) {
-        floatingButtonsContainer.style.display = 'flex';
-    }
-    // Mostrar el contenedor de resultados de búsqueda al ocultar el formulario
-    if (contenedorResultadosBusqueda) {
-        contenedorResultadosBusqueda.style.display = 'block';
-    }
-    // Restablecer estilos de fondo y color de texto del formulario
-    contenedorFormulario.style.backgroundColor = '';
-    contenedorFormulario.style.color = '';
-
-    // Restablecer estilos de los botones
-    btnGuardar.style.backgroundColor = '';
-    btnGuardar.style.color = '';
-    btnGuardar.style.padding = '';
-    btnGuardar.style.border = '';
-    btnGuardar.style.borderRadius = '';
-    btnGuardar.style.cursor = '';
-    btnGuardar.style.marginRight = '';
-    btnGuardar.style.fontSize = '';
-    btnGuardar.style.fontWeight = '';
-    btnGuardar.style.boxShadow = '';
-    btnGuardar.style.transition = '';
-
-    btnCancelarFormulario.style.backgroundColor = '';
-    btnCancelarFormulario.style.color = '';
-    btnCancelarFormulario.style.padding = '';
-    btnCancelarFormulario.style.border = '';
-    btnCancelarFormulario.style.borderRadius = '';
-    btnCancelarFormulario.style.cursor = '';
-    btnCancelarFormulario.style.fontSize = '';
-    btnCancelarFormulario.style.fontWeight = '';
-    btnCancelarFormulario.style.boxShadow = '';
-    btnCancelarFormulario.style.transition = '';
-
-    // Restablecer margen inferior de los elementos del formulario
-    const formElements = formulario.querySelectorAll('label, input, select');
-    formElements.forEach(element => {
-        element.style.marginBottom = '';
-    });
-    const formGroups = formulario.querySelectorAll('div');
-    formGroups.forEach(group => {
-        group.style.marginBottom = '';
-    });
+    if (floatingButtonsContainer) floatingButtonsContainer.style.display = 'flex';
+    if (contenedorResultadosBusqueda) contenedorResultadosBusqueda.style.display = 'block';
 }
 
-// Remember to import registrarLog at the top of your file
-// import { registrarLog } from './logManager.js';
+// =================================================================
+// FUNCIONES CRUD (CREATE, UPDATE, DELETE, EXPORT)
+// =================================================================
+
+async function callCloudFunctionCRUD(operacion, nombreCatalogo, datosPayload = {}) {
+    const CLOUD_FUNCTION_URL = 'https://crudcatalogo-w3eizwvdda-uc.a.run.app';
+    const bodyPayload = { operacion, nombreCatalogo, ...datosPayload };
+
+    try {
+        const currentUser = auth.currentUser;
+        if (!currentUser) throw new Error("UNAUTHENTICATED: El usuario no está logueado.");
+
+        const idToken = await currentUser.getIdToken();
+
+        const response = await fetch(CLOUD_FUNCTION_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${idToken}`
+            },
+            body: JSON.stringify(bodyPayload)
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.details || result.error || `Error HTTP: ${response.statusText}`);
+        }
+        return result;
+
+    } catch (error) {
+        console.error(`Error en callCloudFunctionCRUD (Operación: ${operacion}):`, error);
+        throw error;
+    }
+}
 
 async function guardar(event) {
     event.preventDefault();
-
     if (!uidCreadorActual) {
-        await mostrarAlerta({
-            title: 'Error',
-            html: 'No se ha detectado el usuario. Por favor, inicie sesión nuevamente.',
-            icon: 'error'
-        });
+        mostrarAlerta({ title: 'Error', html: 'Usuario no detectado. Inicie sesión.', icon: 'error' });
         return;
     }
 
     const clave = claveInput.value.trim().toUpperCase();
     const descripcion = descripcionInput.value.trim();
-    const tipo = "catalogo";
-    //const id_estatus = estatuselect.value;
-    //const estatusSeleccionado = estatusDisponiblesCatalogo.find(estatus => estatus.id === id_estatus);
-    //const estatusActivo = estatusSeleccionado && estatusSeleccionado.descripcion === 'activo';
+    const tipo = tipoSelect.value;
+    const id_estatus = estatuselect.value;
 
-    // Validaciones básicas del formulario
-    if (!clave || !descripcion /*|| !id_estatus*/) {
-        await mostrarAlerta({
-            title: 'Advertencia',
-            html: 'Por favor, complete todos los campos obligatorios.',
-            icon: 'warning'
-        });
+    if (!clave || !descripcion || !tipo || !id_estatus) {
+        mostrarAlerta({ title: 'Advertencia', html: 'Complete todos los campos.', icon: 'warning' });
         return;
     }
-    /*
-    if (id_estatus === '') {
-        await mostrarAlerta({
-            title: 'Advertencia',
-            html: 'Por favor, seleccione un estatus.',
-            icon: 'warning'
-        });
-        return;
-    }*/
 
-    // Validación de clave única (solo para nuevos o si la clave ha cambiado en edición)
-    const claveExiste = _todosLosOriginales.some(b =>
-        b.clave.toUpperCase() === clave && b.id !== idEditando
-    );
-
+    const claveExiste = _todosLosOriginales.some(b => b.clave.toUpperCase() === clave && b.id !== idEditando);
     if (claveExiste) {
-        await mostrarAlerta({
-            title: 'Advertencia',
-            html: 'La clave ya existe. Por favor, use una diferente.',
-            icon: 'warning'
-        });
+        mostrarAlerta({ title: 'Advertencia', html: 'La clave ya existe.', icon: 'warning' });
         return;
     }
 
-    const datos = {
-        clave,
-        descripcion,
-        tipo,
-        fechaActualizacion: Date.now(),
-        actualizadoPor: uidCreadorActual
-    };
-    
-    // Declare 'nuevoRef' here to make it accessible to the entire function.
-    let nuevoRef = null; 
+    const datosPayload = { clave, descripcion, tipo, id_estatus, fechaActualizacion: Date.now(), actualizadoPor: uidCreadorActual };
+    let operacion = idEditando ? 'actualizar' : 'agregar';
+    let logOperation = idEditando ? 'UPDATE' : 'CREATE';
+    let logId = idEditando || 'temp-id';
 
     try {
         if (idEditando) {
-            // Actualizar 
-            await update(ref(database, `sgss/catalogos/estatus/${idEditando}`), datos);
-            registrarLog(
-                `UPDATE-${idEditando}`,
-                'Actualización de Estatus',
-                true,
-                uidCreadorActual,
-                { clave: clave, descripcion: descripcion }
-            );
-            await mostrarAlerta({
-                title: '¡Éxito!',
-                html: ' actualizado correctamente.',
-                icon: 'success'
-            });
+            await callCloudFunctionCRUD(operacion, 'estatus', { id: idEditando, datos: datosPayload });
         } else {
-            // Agregar nuevo 
-            datos.fechaCreacion = Date.now();
-            datos.creadoPor = uidCreadorActual;
-            // The push function returns a reference, which is assigned to nuevoRef.
-            nuevoRef = await push(ref(database, 'sgss/catalogos/estatus/'), datos);
-            
-            // Log with the correct key from the new reference
-            registrarLog(
-                `CREATE-${nuevoRef.key}`,
-                'Creación de Estatus',
-                true,
-                uidCreadorActual,
-                { clave: clave, descripcion: descripcion }
-            );
-            await mostrarAlerta({
-                title: '¡Éxito!',
-                html: ' agregado correctamente.',
-                icon: 'success'
-            });
+            datosPayload.fechaCreacion = Date.now();
+            datosPayload.creadoPor = uidCreadorActual;
+            const resultadoCF = await callCloudFunctionCRUD(operacion, 'estatus', { datos: datosPayload });
+            logId = resultadoCF.id;
         }
+
+        registrarLog(`${logOperation}-${logId}`, `Estatus ${descripcion}`, true, uidCreadorActual, { clave, descripcion, tipo });
+        mostrarAlerta({ title: '¡Éxito!', html: `Estatus ${idEditando ? 'actualizado' : 'agregado'} correctamente.`, icon: 'success' });
+
         ocultarFormulario();
         cargarCatalogo(true);
-    } catch (error) {
-        console.error("Error al guardar :", error);
-        
-        // This is the key change to handle the 'undefined' error.
-        // It checks if 'nuevoRef' exists before trying to get its key.
-        const idOperacion = idEditando 
-            ? `UPDATE-FALLIDO-${idEditando}` 
-            : `CREATE-FALLIDO-${nuevoRef ? nuevoRef.key : 'temp-id'}`;
 
-        registrarLog(
-            idOperacion,
-            idEditando ? 'Actualización de Estatus' : 'Creación de Estatus',
-            false,
-            uidCreadorActual,
-            { clave: clave, descripcion: descripcion, motivo: error.message }
-        );
-        await mostrarAlerta({
-            title: 'Error',
-            html: `Hubo un problema al guardar el : ${error.message}`,
-            icon: 'error'
-        });
+    } catch (error) {
+        registrarLog(`${logOperation}-FAIL-${logId}`, `Estatus ${descripcion}`, false, uidCreadorActual, { motivo: error.message });
+        mostrarAlerta({ title: 'Error', html: `Hubo un problema al guardar: ${error.message}`, icon: 'error' });
     }
 }
 
-//Funciones x elemento
 async function editar(id) {
-    const estatus = _todosLosOriginales.find(b => b.id === id);
-    if (estatus) {
-        mostrarFormulario(estatus);
+    const item = _todosLosOriginales.find(b => b.id === id);
+    if (item) {
+        mostrarFormulario(item);
     } else {
-        // Swal.fire('Error', ' no encontrado para edición.', 'error');
-        await mostrarAlerta({ // Usamos await porque mostrarAlerta devuelve una Promesa
-            title: 'Error',
-            html: ' dato no encontrado para edición.',
-            icon: 'error'
-        });
+        mostrarAlerta({ title: 'Error', html: 'Dato no encontrado para edición.', icon: 'error' });
     }
-    // Reiniciar temporizador al iniciar la edición
-    //reiniciarTemporizadorDeslogueo(timerDisplay, iniciarTemporizador, auth);
 }
 
 async function eliminar(id) {
-    // Primera alerta: ¿Estás seguro?
-
-    const estatus = _todosLosOriginales.find(b => b.id === id);
-
-    if (!estatus) {
-        // Handle case where item isn't found
-        await mostrarAlerta({
-            title: 'Error',
-            html: 'El dato a eliminar no se encontró.',
-            icon: 'error'
-        });
+    const item = _todosLosOriginales.find(b => b.id === id);
+    if (!item) {
+        mostrarAlerta({ title: 'Error', html: 'El dato a eliminar no se encontró.', icon: 'error' });
         return;
     }
 
     const result = await mostrarAlerta({
         title: '¿Estás seguro?',
-        html: "¡No podrás revertir esto!",
+        html: `¡Estás a punto de eliminar el estatus <b>${item.descripcion}</b> (Clave: ${item.clave})!`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Sí, eliminarlo!',
+        confirmButtonText: 'Sí, eliminarlo',
         cancelButtonText: 'Cancelar'
     });
 
     if (result.isConfirmed) {
         try {
-                await remove(ref(database, `sgss/catalogos/estatus/${id}`));
-                registrarLog(
-                        `DELETE-${id}`,
-                        'Eliminación de estatus',
-                        true,
-                        uidCreadorActual,
-                        { clave: estatus.clave, descripcion: estatus.descripcion }
-                );
-                // Segunda alerta: ¡Eliminado!
-                await mostrarAlerta({
-                    title: '¡Eliminado!',
-                    html: 'El dato ha sido eliminado.',
-                    icon: 'success'
-                });
-
-                cargarCatalogo(true);
+            await callCloudFunctionCRUD('eliminar', 'estatus', { id });
+            registrarLog(`DELETE-${id}`, 'Eliminación de Estatus', true, uidCreadorActual, { clave: item.clave, descripcion: item.descripcion });
+            mostrarAlerta({ title: '¡Eliminado!', html: 'El estatus ha sido eliminado.', icon: 'success' });
+            cargarCatalogo(true);
         } catch (error) {
-            console.error("Error al eliminar :", error);
-            registrarLog(
-                `DELETE-FAIL-${id}`,
-                'Eliminación de estatus',
-                false,
-                uidCreadorActual,
-                { clave: estatus.clave, descripcion: estatus.descripcion, motivo: error.message }
-            );
-            await mostrarAlerta({
-                title: 'Error',
-                html: `Hubo un problema al eliminar  : ${error.message}`,
-                icon: 'error'
-            });
+            registrarLog(`DELETE-FAIL-${id}`, 'Eliminación de Estatus', false, uidCreadorActual, { motivo: error.message });
+            mostrarAlerta({ title: 'Error', html: `Hubo un problema al eliminar: ${error.message}`, icon: 'error' });
         }
     }
 }
 
 async function exportarExcel() {
-    let dataToExport = []; // Inicializamos un array vacío para los datos a exportar
-    let exportType = ''; // Para almacenar si se exportan "filtrados" o "todos"
-
-    // Siempre pregunta al usuario qué desea exportar
     const confirmChoice = await mostrarAlerta({
-        title: 'Opciones de Exportación 🤔',
-        html: `Se encontraron **${_FiltradosParaExportar.length} ** con los filtros actuales.<br>¿Qué deseas exportar?`,
+        title: 'Opciones de Exportación',
+        html: `La exportación se realizará como CSV y el enlace expirará en 5 minutos.`,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: 'Exportar Filtrados', // Opción para los resultados actuales
-        cancelButtonText: 'Exportar Todos',    // Opción para todos los registros
-        showDenyButton: true, // Añadimos un tercer botón para "Cancelar" completamente la operación
-        denyButtonText: 'Cancelar'
+        confirmButtonText: 'Sí, Exportar',
+        cancelButtonText: 'Cancelar'
     });
 
     if (confirmChoice.isConfirmed) {
-        // El usuario eligió "Exportar Filtrados"
-        if (_FiltradosParaExportar.length === 0) {
-            await mostrarAlerta({
-                title: 'Advertencia',
-                html: 'No hay  para exportar con los filtros actuales.',
-                icon: 'warning'
-            });
-            return; // Sale de la función si no hay filtrados
+        mostrarAlerta({ title: 'Generando archivo...', html: 'Preparando el archivo CSV.', icon: 'info', showConfirmButton: false, allowOutsideClick: false });
+
+        try {
+            const resultado = await callCloudFunctionCRUD('exportar', 'estatus');
+            cerrarAlerta();
+
+            if (resultado.downloadUrl) {
+                window.open(resultado.downloadUrl, '_blank');
+                mostrarAlerta({ title: '¡Descarga Lista!', html: `Su archivo CSV se ha generado. El enlace expira en 5 minutos.`, icon: 'success' });
+                registrarLog(`EXPORT-SUCCESS-${Date.now()}`, 'Exportación de Estatus (CSV)', true, uidCreadorActual, {});
+            } else {
+                throw new Error(resultado.message || "El servidor no devolvió una URL.");
+            }
+        } catch (error) {
+            cerrarAlerta();
+            console.error("Error en la exportación a CSV:", error);
+            registrarLog(`EXPORT-FAIL-${Date.now()}`, 'Exportación de Estatus (CSV)', false, uidCreadorActual, { motivo: error.message });
+            mostrarAlerta({ title: 'Error de Exportación', html: `No se pudo generar el archivo: ${error.message}`, icon: 'error' });
         }
-        dataToExport = _FiltradosParaExportar;
-        exportType = 'Filtrados';
-    } else if (confirmChoice.isDenied) {
-        // El usuario eligió "Cancelar" (denyButton)
-        await mostrarAlerta({
-            title: 'Exportación Cancelada',
-            html: 'La exportación ha sido cancelada por el usuario.',
-            icon: 'info'
-        });
-        return; // Sale de la función
-    } else if (confirmChoice.isDismissed) {
-        // El usuario eligió "Exportar Todos" (cancelButton)
-        // Asegúrate de que _todosLosOriginales esté disponible y contenga todos los 
-        if (_todosLosOriginales.length === 0) {
-            await mostrarAlerta({
-                title: 'Advertencia',
-                html: 'No hay registros de  disponibles para exportar.',
-                icon: 'warning'
-            });
-            return; // Sale de la función si no hay todos los registros
-        }
-        dataToExport = _todosLosOriginales;
-        exportType = 'Todos';
-    } else {
-        // Esto podría ocurrir si se cierra la alerta de otra manera (e.g., clic fuera sin allowOutsideClick)
-        // Aunque ya lo controlamos con denyButton, es buena práctica tener un fallback.
-        await mostrarAlerta({
-            title: 'Exportación Detenida',
-            html: 'La operación de exportación no fue completada.',
-            icon: 'info'
-        });
-        return;
     }
-
-    // Si llegamos aquí, dataToExport ya tiene los datos correctos y exportType está definido
-    if (dataToExport.length === 0) {
-        // Esto es un doble chequeo, aunque las condiciones anteriores ya deberían manejarlo
-        await mostrarAlerta({
-            title: 'Advertencia',
-            html: 'No hay datos disponibles para exportar según su selección.',
-            icon: 'warning'
-        });
-        return;
-    }
-
-    // Mapea los datos al formato de Excel, excluyendo los campos de creación/actualización
-    const dataParaExcel = dataToExport.map( estatus=> ({
-        Clave: estatus.clave,
-        Descripcion: estatus.descripcion
-    }));
-
-    // Genera y descarga el archivo Excel
-    const worksheet = XLSX.utils.json_to_sheet(dataParaExcel);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, '');
-
-    const nombreArchivo = `estatus_${exportType}_${new Date().toLocaleDateString('es-MX').replace(/\//g, '-')}.xlsx`;
-    XLSX.writeFile(workbook, nombreArchivo);
-
-    await mostrarAlerta({
-        title: '¡Éxito!',
-        html: `Se han exportado ${dataToExport.length}  (${exportType}) a Excel correctamente.`,
-        icon: 'success'
-    });
 }
 
+// =================================================================
+// INICIALIZACIÓN Y MANEJO DE SESIÓN
+// =================================================================
+
 document.addEventListener('DOMContentLoaded', () => {
- 
     onAuthStateChanged(auth, async (user) => {
         if (user) {
-
-            // =========================================================================
-            // === LÓGICA DE SESIÓN Y SEGURIDAD ===
-            // =========================================================================
+            uidCreadorActual = user.uid;
             const miSesionId = obtenerIdSesion();
             localStorage.setItem('sesionId', miSesionId);
 
             try {
-                // Obtener todas las sesiones existentes para este usuario
+                // Lógica de sesión (verificar, limpiar, registrar)
                 const sesionesRef = ref(database, 'sesiones');
                 const sesionesSnapshot = await get(sesionesRef);
-                let sesionesUsuario = [];
-
                 if (sesionesSnapshot.exists()) {
-                    sesionesSnapshot.forEach((childSnapshot) => {
-                        if (childSnapshot.val() === user.uid) {
-                            sesionesUsuario.push(childSnapshot.key);
+                    const sesionesUsuario = [];
+                    sesionesSnapshot.forEach((child) => {
+                        if (child.val() === user.uid && child.key !== miSesionId) {
+                            sesionesUsuario.push(child.key);
                         }
                     });
+                    // Aquí iría la lógica para eliminar sesiones antiguas si es necesario
                 }
+                // Registrar sesión actual (simplificado)
+                // await set(ref(database, `sesiones/${miSesionId}`), user.uid);
 
-                // Eliminar sesiones anteriores y registrar la nueva
-                await Promise.all(sesionesUsuario.map(async (sesionId) => {
-                    if (sesionId !== miSesionId) {
-                        const sesionRef = ref(database, `sesiones/${sesionId}`);
-                        await remove(sesionRef);
-                    }
-                }));
-
-                // Registra la sesión actual en la base de datos
-                await set(ref(database, `sesiones/${miSesionId}`), user.uid);
-                console.log("Sesión registrada en la base de datos con ID:", miSesionId);
-
-                // Listener para el cierre de sesión
-                onValue(ref(database, `sesiones/${miSesionId}`), (snapshot) => {
-                    if (!snapshot.exists()) {
-                        console.log("Sesión eliminada. Cerrando sesión...");
-                        manejarSesionCerrada();
-                    }
-                });
-
-                // Iniciar o reiniciar el temporizador de inactividad
-                iniciarTemporizador(timerDisplay.id, () => desloguearUsuario());
-                // Agrega los listeners de actividad
+                iniciarTemporizador(timerDisplay.id, desloguearUsuario);
                 document.addEventListener('mousemove', actualizarActividadUsuario);
                 document.addEventListener('keydown', actualizarActividadUsuario);
 
+                // Carga inicial de datos
+                await cargarCatalogo(true);
 
             } catch (error) {
-                console.error('Error durante la inicialización de la sesión o la llamada a Cloud Function:', error);
-                await desloguearUsuario(); // Desloguear si hay un problema crítico
-                return;
+                console.error('Error en inicialización de sesión:', error);
+                desloguearUsuario();
             }
-
-            uidCreadorActual = user.uid;
-            console.log('UID del usuario actual ():', uidCreadorActual);
-
-            //cargarEstatusCatalogo().then(() => {
-                //llenarFiltrosTipo(); // Llenar los selects de estatus una vez cargados
-                cargarCatalogo(true); // Carga los  una vez que los estatus estén listos
-            //});
-
         } else {
             uidCreadorActual = null;
-            console.log('Usuario no autenticado ().');
-         }
+            manejarSesionCerrada();
+        }
     });
 
-    // Aplicar preferencias de interfaz al cargar el DOM
     aplicarPreferencias(obtenerPreferenciasActuales());
-    reiniciarPaginacionPorTipo('estatus', 0); // Inicializa con 0 elementos, se actualizará al cargar
+    reiniciarPaginacionPorTipo('estatus', 0);
 
-    // Eventos del formulario y botones de acción
-    btnAgregar.addEventListener('click', () => { mostrarFormulario(); });
+    // Eventos de la interfaz
+    btnAgregar.addEventListener('click', () => mostrarFormulario());
     btnCancelarFormulario.addEventListener('click', ocultarFormulario);
     formulario.addEventListener('submit', guardar);
+    inputBusqueda.addEventListener('keyup', () => cargarCatalogo(true));
+    filtroTipoBusqueda.addEventListener('change', () => cargarCatalogo(true));
 
-    // Eventos de búsqueda y filtro
-    inputBusqueda.addEventListener('keyup', () => { cargarCatalogo(true); });
-    //filtroEstatusBusqueda.addEventListener('change', () => { cargarCatalogo(true); });
-
-    // Eventos de paginación
     botonPaginaAnterior.addEventListener('click', () => {
-        retrocederPagina('estatus', _FiltradosActuales); // Pasar datosFiltrados
-        const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } = obtenerPaginaDeDatos('estatus', _FiltradosActuales);
+        const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } = retrocederPagina('estatus', _FiltradosActuales);
         renderizarTarjetas(items);
         actualizarBotonesPaginacion(hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas);
-     });
+    });
 
     botonPaginaSiguiente.addEventListener('click', () => {
-        avanzarPagina('estatus', _FiltradosActuales); // Pasar datosFiltrados
-        const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } = obtenerPaginaDeDatos('estatus', _FiltradosActuales);
+        const { items, hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas } = avanzarPagina('estatus', _FiltradosActuales);
         renderizarTarjetas(items);
         actualizarBotonesPaginacion(hayPaginaAnterior, hayPaginaSiguiente, paginaActual, totalPaginas);
     });
 
-    // Eventos botones flotantes
     btnExportarExcel.addEventListener('click', exportarExcel);
- 
-    btnVolver.addEventListener('click', () => {
-        window.history.back(); // Regresa a la página anterior
-
-    });
+    btnVolver.addEventListener('click', () => { window.history.back(); });
 });
-
-

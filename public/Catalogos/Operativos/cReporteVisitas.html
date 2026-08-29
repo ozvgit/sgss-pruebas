@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reporte de Visitas - Sistema SGSS</title>
+    
+    <link rel="stylesheet" href="../../estilos/eEstilos.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+</head>
+<body>
+
+    <div class="contenedor">
+        <h1 id="tituloPrincipal">📊 Reporte Consolidado de Visitas</h1>
+        <p>Sesión restante: <span id="timer-value">0:00</span></p>
+    </div>
+
+    <div class="main-container">
+        
+        <section id="seccion-crud" style="display: none;">
+        </section>
+        
+        <section id="seccion-reporte">
+
+            <form class="crud-form-container" id="formularioReporte">
+                <h2>Filtros del Reporte</h2>
+                
+                <div class="form-group">
+                    <label for="filtroTipoReporte">Tipo de Reporte:</label>
+                    <select id="filtroTipoReporte" required>
+                        <option value="historico" selected>Histórico (Cerradas)</option>
+                        <option value="en_curso">En Curso (Activas - Revisión)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="filtroFraccionamiento">Fraccionamiento:</label>
+                    <select id="filtroFraccionamiento" required>
+                        <option value="">-- Seleccione un Fraccionamiento --</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="filtroResidenteInput">Residente:</label>
+                    <input 
+                        type="text" 
+                        id="filtroResidenteInput" 
+                        placeholder="Seleccione un Fraccionamiento primero" 
+                        list="residentes-list"
+                        autocomplete="off"
+                        disabled>
+                    <datalist id="residentes-list">
+                        </datalist>
+                </div>
+
+                <div class="form-group">
+                    <label for="filtroFechaInicio">Fecha de Inicio (Período):</label>
+                    <input type="date" id="filtroFechaInicio" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="filtroFechaFin">Fecha Final (Período):</label>
+                    <input type="date" id="filtroFechaFin" required>
+                </div>
+
+                <div class="form-actions" style="display: flex; justify-content: center;">
+                    <button type="submit" id="btnGenerarReporte" class="btn-primary">
+                        <i class="fas fa-file-export"></i> Generar Reporte
+                    </button>
+                </div>
+            </form>
+
+            <div class="contenedor-resultados-busqueda" style="margin-top: 30px;">
+                <h2 style="text-align: center; margin-bottom: 20px;">Resultados del Período <br>
+                    <span id="tituloFraccionamiento"></span> 
+                    <span id="tituloPeriodo"></span>
+                </h2>
+                <div class="reporte-container" style="overflow-x: auto;">
+                    <table id="tablaReporteVisitas">
+                        <thead>
+                            <tr>
+                                <th>Residente</th>
+                                <th> QR Usados </th>
+                                <th> QR Sin Uso </th>
+                                <th> QR en Proceso </th>
+                                <th> QR Programados</th>
+                                <th> Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reporteBody">
+                            <tr>
+                                <td colspan="7" style="text-align: center;">Use los filtros y haga clic en "Generar Reporte".</td>
+                            </tr>
+                        </tbody>
+                        <!--tfoot>
+                            <tr id="reporteTotales">
+                                <td colspan="3" style="text-align: right; font-weight: bold;">TOTALES:</td>
+                                <td id="totalUsados" style="font-weight: bold;">0</td>
+                                <td id="totalNoUsados" style="font-weight: bold;">0</td>
+                                <td id="totalEnProceso" style="font-weight: bold;">0</td>
+                                <td id="totalGenerados" style="font-weight: bold;">0</td>
+                            </tr>
+                        </tfoot-->
+                    </table>
+                </div>
+                
+                <div class="pagination-controls" style="text-align: center; margin-top: 20px;">
+                    <button id="prevPageBtn" class="btn-secondary" disabled>
+                        <i class="fas fa-arrow-left"></i> Anterior
+                    </button>
+                    <span id="infoPaginaLogs" style="margin: 0 15px; font-weight: bold;">Página 1 de 1</span> 
+                    <button id="nextPageBtn" class="btn-secondary" disabled>
+                        Siguiente <i class="fas fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+        
+    </div>
+    
+    <div class="floating-actions-container">
+        <button id="btnFlotanteVolverReporte" class="floating-btn back-btn" title="Volver al Menú Principal">
+            <i class="fas fa-arrow-left"></i>
+        </button>
+        <button id="btnFlotanteExportarExcel" class="floating-btn export-btn" title="Exportar Reporte">
+            <i class="fas fa-file-excel"></i>
+        </button>
+    </div>
+
+    <script type="module" src="/js/sReporteVisitas"></script> 
+</body>
+</html>

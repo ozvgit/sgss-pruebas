@@ -38,9 +38,12 @@ export function cargarPreferenciasDeInterfaz() {
  * Guarda las preferencias de interfaz en el almacenamiento local.
  * @param {object} preferencias - El objeto de preferencias a guardar.
  */
-export function guardarPreferenciasDeInterfaz(preferencias) {
+export function guardarPreferencia(clave, valor) {
+    const preferencias = obtenerPreferenciasActuales();
+    preferencias[clave] = valor;
     try {
         localStorage.setItem('interfazPreferencias', JSON.stringify(preferencias));
+        aplicarPreferencias(preferencias); // Aplicar inmediatamente el cambio
     } catch (error) {
         console.error('Error al guardar preferencias de interfaz en localStorage:', error);
     }

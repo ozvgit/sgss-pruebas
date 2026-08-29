@@ -126,9 +126,8 @@ body.fondo-rosa .login-container h2 /* APLICADO AL H2 (Iniciar Sesión) */
 }
 
 
-/* ========================================================= */
-/* ➡️ CONTINUACIÓN ESTILOS BASE (MOBILE FIRST) 📱 */
-/* ========================================================= */
+/* ========================================================= 
+ ➡️ CONTINUACIÓN ESTILOS BASE (MOBILE FIRST) 📱 
 
 .main-login-wrapper {
     display: flex;
@@ -136,12 +135,39 @@ body.fondo-rosa .login-container h2 /* APLICADO AL H2 (Iniciar Sesión) */
     max-height: 90vh;
     height: auto;
     max-width: 400px;
-    width: 100%; /* Ocupa el 100% del .contenedor */
+    width: 100%; -- Ocupa el 100% del .contenedor --
     margin: 0 auto;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2); 
     border-radius: 10px;
     overflow: hidden; 
+} */
+
+.main-login-wrapper {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    border-radius: 10px;
+    overflow: hidden; /* Mantiene las esquinas redondeadas */
+    
+    /* ⬇️ AJUSTES PARA EL SCROLL ⬇️ */
+    max-height: 85vh;    /* No permite que el login sea más alto que el 85% de la pantalla */
+    overflow-y: auto;    /* Activa el scroll vertical solo si es necesario */
+    /*background-color: rgba(255, 255, 255, 0.9);*/ /* Un fondo sólido para que el contenido no se transparente al scrollear */
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2); 
 }
+
+/* Opcional: Personalizar la barra de scroll para que se vea moderna */
+.main-login-wrapper::-webkit-scrollbar {
+    width: 10px;
+}
+.main-login-wrapper::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 10px;
+}
+
+
 
 .logo-side {
     width: 100%;

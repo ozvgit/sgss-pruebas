@@ -1,0 +1,129 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ],
+  "hosting": [
+    {
+      "target": "produccion",
+      "public": "public",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    {
+      "target": "pruebas",
+      "public": "public-pruebas",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "/menu",
+          "destination": "/menu/menu.html"
+        },
+        {
+          "source": "/gestion-residentes",
+          "destination": "/Catalogos/Operativos/cResidentes.html"
+        },
+        {
+          "source": "/generar-qr",
+          "destination": "/Catalogos/Operativos/cQR.html"
+        },
+        {
+          "source": "/consultar-qr",
+          "destination": "/Catalogos/Operativos/cConsultaQR.html"
+        },
+        {
+          "source": "/reporte-visitas",
+          "destination": "/Catalogos/Operativos/cReporteVisitas.html"
+        },
+        {
+          "source": "/zonas-habitacionales",
+          "destination": "/Catalogos/Operativos/cZonasHabitacionales.html"
+        },
+        {
+          "source": "/gestion-parametros",
+          "destination": "/Catalogos/Soporte/cParametros.html"
+        },
+        {
+          "source": "/gestion-estatus",
+          "destination": "/Catalogos/Administrativos/cEstatus.html"
+        },
+        {
+          "source": "/gestion-usuarios",
+          "destination": "/Catalogos/Administrativos/cUsuarios.html"
+        },
+        {
+          "source": "/js/sResidentes",
+          "destination": "/Catalogos/Operativos/sResidentes.js"
+        },
+        {
+          "source": "/js/ZonasHabitacionales",
+          "destination": "/Catalogos/Operativos/sZonasHabitacionales.js"
+        },
+        {
+          "source": "/js/sMenu",
+          "destination": "/menu/sMenu.js"
+        },
+        {
+          "source": "/js/sQR",
+          "destination": "/Catalogos/Operativos/sQR.js"
+        },
+        {
+          "source": "/js/sConsultaQR",
+          "destination": "/Catalogos/Operativos/sConsultaQR.js"
+        },
+        {
+          "source": "/js/sReporteVisitas",
+          "destination": "/Catalogos/Operativos/sReporteVisitas.js"
+        },
+        {
+          "source": "/js/sParametros",
+          "destination": "/Catalogos/Soporte/sParametros.js"
+        },
+        {
+          "source": "/js/Estatus",
+          "destination": "/Catalogos/Administrativos/sEstatus.js"
+        },
+        {
+          "source": "/js/Usuarios",
+          "destination": "/Catalogos/Administrativos/sUsuarios.js"
+        },
+        {
+          "source": "/css/menu.css", 
+          "destination": "/menu/cMenu.css" 
+        },
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  }
+}

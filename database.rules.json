@@ -39,7 +39,7 @@
       // Residentes: Solo lectura a usuarios autenticados, escritura prohibida al cliente
       // (asumimos que la escritura es gestionada por una Cloud Function o admin).
       "residentes": { 
-        ".indexOn": ["zona_habitacional_id"],
+        ".indexOn": ["zona_habitacional_id", "nombre"],
         ".read": "auth != null",
         ".write": false
       },
@@ -51,7 +51,8 @@
         },
         // Usuarios: Lectura y escritura solo al dueño del perfil
         "usuarios": {
-          "$uid": {
+						".read": "false",
+            "$uid": {
             ".read": "$uid === auth.uid",
             ".write": "$uid === auth.uid"
           }
@@ -67,7 +68,12 @@
         "estatus": {
           ".read": "auth != null",
           ".write": false
-        }
+        },
+        "parametros": {
+          ".read": "auth != null", // Permite leer a cualquier usuario logueado
+          ".write": "auth != null",
+          ".indexOn": ["nombre"]
+        },
       }
     }
   }

@@ -1,18 +1,12 @@
 // 1. Importaciones de Firebase y configuración
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
-import { getDatabase, ref, push, set, onValue, update, remove, query, orderByChild, equalTo, get, child } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
+import { getDatabase, ref, push, set, onValue, update, remove, query, orderByChild, equalTo, get, child, onDisconnect } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
 import { firebaseConfig } from '../../scripts/sConfig.js'; // Importa la configuración de Firebase
 const app = initializeApp(firebaseConfig); // Inicializa la app de Firebase
 const auth = getAuth(app); // Obtiene la instancia de autenticación
 const database = getDatabase(app); // Obtiene la instancia de Realtime Database
-import {
-    obtenerIdSesion,
-    manejarSesionCerrada,
-    iniciarTemporizador,
-    actualizarActividadUsuario,
-    desloguearUsuario
-} from '../../scripts/sesionManager.js';
+import { sessionManager } from '../../scripts/sesionManager.js';
 import {
     reiniciarPaginacionPorTipo,
     obtenerPaginaDeDatos,
@@ -544,9 +538,6 @@ function ocultarFormulario() {
     });
 }
 
-// Remember to import registrarLog at the top of your file
-// import { registrarLog } from './logManager.js';
-
 async function guardar(event) {
     event.preventDefault();
 
@@ -562,10 +553,10 @@ async function guardar(event) {
     const clave = claveInput.value.trim().toUpperCase();
     const nombre = nombreInput.value.trim();
     const id_estatus = estatuselect.value;
-    const estatusSeleccionado = estatusDisponiblesCatalogo.find(estatus => estatus.id === id_estatus);
-    const estatusActivo = estatusSeleccionado && estatusSeleccionado.descripcion === 'activo';
+    // const estatusSeleccionado = estatusDisponiblesCatalogo.find(estatus => estatus.id === id_estatus);
+    // const estatusActivo = estatusSeleccionado && estatusSeleccionado.descripcion === 'activo';
 
-    // Validaciones básicas del formulario
+    // Validaciones básicas del formulario (las mantenemos en el frontend)
     if (!clave || !nombre || !id_estatus) {
         await mostrarAlerta({
             title: 'Advertencia',
@@ -583,7 +574,7 @@ async function guardar(event) {
         return;
     }
 
-    // Validación de clave única (solo para nuevos o si la clave ha cambiado en edición)
+    // Validación de clave única (mantenemos esta verificación local previa)
     const claveExiste = _todosLosOriginales.some(b =>
         b.clave.toUpperCase() === clave && b.id !== idEditando
     );
@@ -597,7 +588,7 @@ async function guardar(event) {
         return;
     }
 
-    const datos = {
+    const datosPayload = {
         clave,
         nombre,
         id_estatus,
@@ -605,13 +596,23 @@ async function guardar(event) {
         actualizadoPor: uidCreadorActual
     };
     
-    // Declare 'nuevoRef' here to make it accessible to the entire function.
-    let nuevoRef = null; 
+    let operacion = '';
+    let resultadoCF = null; // Almacenará la respuesta de la Cloud Function
+    let idParaLog = idEditando; // ID para el registro de log
 
     try {
         if (idEditando) {
-            // Actualizar 
-            await update(ref(database, `sgss/catalogos/zonas_habitacionales/${idEditando}`), datos);
+            // ===============================================
+            // 🚀 ACTUALIZAR (Llamada a Cloud Function)
+            // ===============================================
+            operacion = 'actualizar';
+            resultadoCF = await callCloudFunctionCRUD(operacion, 'zonas_habitacionales', {
+                id: idEditando,
+                datos: datosPayload
+            });
+
+            // No necesitamos manejar nuevoRef.key, ya tenemos idEditando.
+
             registrarLog(
                 `UPDATE-${idEditando}`,
                 'Actualización de Zona Habitacional',
@@ -625,15 +626,22 @@ async function guardar(event) {
                 icon: 'success'
             });
         } else {
-            // Agregar nuevo 
-            datos.fechaCreacion = Date.now();
-            datos.creadoPor = uidCreadorActual;
-            // The push function returns a reference, which is assigned to nuevoRef.
-            nuevoRef = await push(ref(database, 'sgss/catalogos/zonas_habitacionales/'), datos);
+            // ===============================================
+            // 🚀 AGREGAR NUEVO (Llamada a Cloud Function)
+            // ===============================================
+            operacion = 'agregar';
+            datosPayload.fechaCreacion = Date.now();
+            datosPayload.creadoPor = uidCreadorActual;
             
-            // Log with the correct key from the new reference
+            resultadoCF = await callCloudFunctionCRUD(operacion, 'zonas_habitacionales', {
+                datos: datosPayload
+            });
+            
+            // El nuevo ID se obtiene de la respuesta de la CF (resultadoCF.id)
+            idParaLog = resultadoCF.id; 
+
             registrarLog(
-                `CREATE-${nuevoRef.key}`,
+                `CREATE-${idParaLog}`,
                 'Creación de Zona Habitacional',
                 true,
                 uidCreadorActual,
@@ -645,16 +653,17 @@ async function guardar(event) {
                 icon: 'success'
             });
         }
-        ocultarFormulario();
-        cargarCatalogo(true);
-    } catch (error) {
-        console.error("Error al guardar :", error);
         
-        // This is the key change to handle the 'undefined' error.
-        // It checks if 'nuevoRef' exists before trying to get its key.
+        ocultarFormulario();
+        cargarCatalogo(true); // Recargar los datos desde el servidor
+
+    } catch (error) {
+        console.error("Error al guardar (CF):", error);
+        
+        // El ID de operación para el fallo
         const idOperacion = idEditando 
             ? `UPDATE-FALLIDO-${idEditando}` 
-            : `CREATE-FALLIDO-${nuevoRef ? nuevoRef.key : 'temp-id'}`;
+            : `CREATE-FALLIDO-${idParaLog || 'temp-id'}`; // Usa el ID devuelto por la CF si existe, sino 'temp-id'
 
         registrarLog(
             idOperacion,
@@ -665,7 +674,7 @@ async function guardar(event) {
         );
         await mostrarAlerta({
             title: 'Error',
-            html: `Hubo un problema al guardar el : ${error.message}`,
+            html: `Hubo un problema al guardar (CF): ${error.message}`,
             icon: 'error'
         });
     }
@@ -677,24 +686,19 @@ async function editar(id) {
     if (zona_habitacional) {
         mostrarFormulario(zona_habitacional);
     } else {
-        // Swal.fire('Error', ' no encontrado para edición.', 'error');
-        await mostrarAlerta({ // Usamos await porque mostrarAlerta devuelve una Promesa
-            title: 'Error',
-            html: ' dato no encontrado para edición.',
-            icon: 'error'
+        await mostrarAlerta({ 
+            title: 'Error', 
+            html: 'Dato no encontrado para edición.', 
+            icon: 'error' 
         });
     }
-    // Reiniciar temporizador al iniciar la edición
-    //reiniciarTemporizadorDeslogueo(timerDisplay, iniciarTemporizador, auth);
+    // No se toca la lógica de edición ya que solo busca datos locales y llama a mostrarFormulario.
 }
 
 async function eliminar(id) {
-    // Primera alerta: ¿Estás seguro?
-
     const zona_habitacional = _todosLosOriginales.find(b => b.id === id);
 
     if (!zona_habitacional) {
-        // Handle case where item isn't found
         await mostrarAlerta({
             title: 'Error',
             html: 'El dato a eliminar no se encontró.',
@@ -705,7 +709,7 @@ async function eliminar(id) {
 
     const result = await mostrarAlerta({
         title: '¿Estás seguro?',
-        html: "¡No podrás revertir esto!",
+        html: `¡Estás a punto de eliminar la clave **${zona_habitacional.clave}**! ¡No podrás revertir esto!`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#3085d6',
@@ -716,24 +720,32 @@ async function eliminar(id) {
 
     if (result.isConfirmed) {
         try {
-                await remove(ref(database, `sgss/catalogos/zonas_habitacionales/${id}`));
-                registrarLog(
-                        `DELETE-${id}`,
-                        'Eliminación de Zona Habitacional',
-                        true,
-                        uidCreadorActual,
-                        { clave: zona_habitacional.clave, nombre: zona_habitacional.nombre }
-                );
-                // Segunda alerta: ¡Eliminado!
-                await mostrarAlerta({
-                    title: '¡Eliminado!',
-                    html: 'El dato ha sido eliminado.',
-                    icon: 'success'
-                });
+            // ===============================================
+            // 🚀 ELIMINAR (Llamada a Cloud Function)
+            // Ya no usamos remove() de RTDB.
+            // ===============================================
+            await callCloudFunctionCRUD('eliminar', 'zonas_habitacionales', { id });
 
-                cargarCatalogo(true);
+            registrarLog(
+                `DELETE-${id}`,
+                'Eliminación de Zona Habitacional',
+                true,
+                uidCreadorActual,
+                { clave: zona_habitacional.clave, nombre: zona_habitacional.nombre }
+            );
+            
+            await mostrarAlerta({
+                title: '¡Eliminado!',
+                html: 'El dato ha sido eliminado por el servidor.',
+                icon: 'success'
+            });
+
+            // Recargar datos desde cero para reflejar la eliminación
+            cargarCatalogo(true); 
+
         } catch (error) {
-            console.error("Error al eliminar :", error);
+            console.error("Error al eliminar (CF):", error);
+            
             registrarLog(
                 `DELETE-FAIL-${id}`,
                 'Eliminación de Zona Habitacional',
@@ -743,7 +755,7 @@ async function eliminar(id) {
             );
             await mostrarAlerta({
                 title: 'Error',
-                html: `Hubo un problema al eliminar  : ${error.message}`,
+                html: `Hubo un problema al eliminar: **${error.message}**`,
                 icon: 'error'
             });
         }
@@ -751,173 +763,114 @@ async function eliminar(id) {
 }
 
 async function exportarExcel() {
-    let dataToExport = []; // Inicializamos un array vacío para los datos a exportar
-    let exportType = ''; // Para almacenar si se exportan "filtrados" o "todos"
-
-    // Siempre pregunta al usuario qué desea exportar
+    // 1. Preguntar al usuario (Mantenemos la lógica de la alerta)
     const confirmChoice = await mostrarAlerta({
         title: 'Opciones de Exportación 🤔',
-        html: `Se encontraron **${_FiltradosParaExportar.length} ** con los filtros actuales.<br>¿Qué deseas exportar?`,
+        html: `La exportación se realizará como **Excel** y el enlace expirará en 5 minutos.<br>¿Desea continuar?`,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: 'Exportar Filtrados', // Opción para los resultados actuales
-        cancelButtonText: 'Exportar Todos',    // Opción para todos los registros
-        showDenyButton: true, // Añadimos un tercer botón para "Cancelar" completamente la operación
-        denyButtonText: 'Cancelar'
+        confirmButtonText: 'Sí, Exportar', 
+        cancelButtonText: 'Cancelar' 
     });
 
+    // 2. Proceso de exportación
     if (confirmChoice.isConfirmed) {
-        // El usuario eligió "Exportar Filtrados"
-        if (_FiltradosParaExportar.length === 0) {
-            await mostrarAlerta({
-                title: 'Advertencia',
-                html: 'No hay  para exportar con los filtros actuales.',
-                icon: 'warning'
+        try {
+            mostrarAlerta({ 
+                title: 'Generando archivo...',
+                html: 'El servidor está preparando el archivo. Esto puede tardar unos segundos.',
+                icon: 'info',
+                showConfirmButton: false,
+                allowOutsideClick: false 
             });
-            return; // Sale de la función si no hay filtrados
-        }
-        dataToExport = _FiltradosParaExportar;
-        exportType = 'Filtrados';
-    } else if (confirmChoice.isDenied) {
-        // El usuario eligió "Cancelar" (denyButton)
-        await mostrarAlerta({
-            title: 'Exportación Cancelada',
-            html: 'La exportación ha sido cancelada por el usuario.',
-            icon: 'info'
-        });
-        return; // Sale de la función
-    } else if (confirmChoice.isDismissed) {
-        // El usuario eligió "Exportar Todos" (cancelButton)
-        // Asegúrate de que _todosLosOriginales esté disponible y contenga todos los 
-        if (_todosLosOriginales.length === 0) {
+
+            // Llamada a Cloud Function
+            const resultado = await callCloudFunctionCRUD('exportar', 'zonas_habitacionales');
+
+            cerrarAlerta(); 
+
+            if (resultado.downloadUrl) {
+                // Abrir la URL firmada para iniciar la descarga
+                window.open(resultado.downloadUrl, '_blank');
+                
+                const minutos = 5; 
+                await mostrarAlerta({
+                    title: '¡Descarga Lista! 🎉',
+                    html: `Su archivo CSV se ha generado y la descarga comenzará pronto. <br>⚠️ El enlace de descarga expira en **${minutos} minutos**.`,
+                    icon: 'success'
+                });
+
+                registrarLog(
+                    `EXPORT-SUCCESS-${Date.now()}`,
+                    'Exportación de Zona Habitacional (CSV)',
+                    true,
+                    uidCreadorActual,
+                    { message: 'Exportación a GCS completada y URL generada.' }
+                );
+
+            } else {
+                throw new Error(resultado.message || "El servidor no devolvió una URL de descarga válida.");
+            }
+
+        } catch (error) {
+            cerrarAlerta(); 
+            console.error("Error en la exportación a CSV (CF):", error);
+            
+            registrarLog(
+                `EXPORT-FAIL-${Date.now()}`,
+                'Exportación de Zona Habitacional (CSV)',
+                false,
+                uidCreadorActual,
+                { motivo: error.message }
+            );
+
             await mostrarAlerta({
-                title: 'Advertencia',
-                html: 'No hay registros de  disponibles para exportar.',
-                icon: 'warning'
+                title: 'Error de Exportación',
+                html: `No se pudo generar el archivo: **${error.message}**. Verifique la consola del servidor.`,
+                icon: 'error'
             });
-            return; // Sale de la función si no hay todos los registros
         }
-        dataToExport = _todosLosOriginales;
-        exportType = 'Todos';
-    } else {
-        // Esto podría ocurrir si se cierra la alerta de otra manera (e.g., clic fuera sin allowOutsideClick)
-        // Aunque ya lo controlamos con denyButton, es buena práctica tener un fallback.
-        await mostrarAlerta({
-            title: 'Exportación Detenida',
-            html: 'La operación de exportación no fue completada.',
-            icon: 'info'
-        });
-        return;
-    }
-
-    // Si llegamos aquí, dataToExport ya tiene los datos correctos y exportType está definido
-    if (dataToExport.length === 0) {
-        // Esto es un doble chequeo, aunque las condiciones anteriores ya deberían manejarlo
-        await mostrarAlerta({
-            title: 'Advertencia',
-            html: 'No hay datos disponibles para exportar según su selección.',
-            icon: 'warning'
-        });
-        return;
-    }
-
-    // Mapea los datos al formato de Excel, excluyendo los campos de creación/actualización
-    const dataParaExcel = dataToExport.map( zona_habitacional=> ({
-        Clave: zona_habitacional.clave,
-        Nombre: zona_habitacional.nombre,
-        Estatus: ESTATUS_CATALOGO_MAP_ID_TO_DESC[zona_habitacional.id_estatus] || 'Desconocido'
-    }));
-
-    // Genera y descarga el archivo Excel
-    const worksheet = XLSX.utils.json_to_sheet(dataParaExcel);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, '');
-
-    const nombreArchivo = `zonas_habitacionales_${exportType}_${new Date().toLocaleDateString('es-MX').replace(/\//g, '-')}.xlsx`;
-    XLSX.writeFile(workbook, nombreArchivo);
-
-    await mostrarAlerta({
-        title: '¡Éxito!',
-        html: `Se han exportado ${dataToExport.length}  (${exportType}) a Excel correctamente.`,
-        icon: 'success'
-    });
+    } 
 }
 
 document.addEventListener('DOMContentLoaded', () => {
- 
     onAuthStateChanged(auth, async (user) => {
         if (user) {
-
-            // =========================================================================
-            // === LÓGICA DE SESIÓN Y SEGURIDAD ===
-            // =========================================================================
-            const miSesionId = obtenerIdSesion();
-            localStorage.setItem('sesionId', miSesionId);
-
-            try {
-                // Obtener todas las sesiones existentes para este usuario
-                const sesionesRef = ref(database, 'sesiones');
-                const sesionesSnapshot = await get(sesionesRef);
-                let sesionesUsuario = [];
-
-                if (sesionesSnapshot.exists()) {
-                    sesionesSnapshot.forEach((childSnapshot) => {
-                        if (childSnapshot.val() === user.uid) {
-                            sesionesUsuario.push(childSnapshot.key);
-                        }
-                    });
-                }
-
-                // Eliminar sesiones anteriores y registrar la nueva
-                await Promise.all(sesionesUsuario.map(async (sesionId) => {
-                    if (sesionId !== miSesionId) {
-                        const sesionRef = ref(database, `sesiones/${sesionId}`);
-                        await remove(sesionRef);
-                    }
-                }));
-
-                // Registra la sesión actual en la base de datos
-                await set(ref(database, `sesiones/${miSesionId}`), user.uid);
-                console.log("Sesión registrada en la base de datos con ID:", miSesionId);
-
-                // Listener para el cierre de sesión
-                onValue(ref(database, `sesiones/${miSesionId}`), (snapshot) => {
-                    if (!snapshot.exists()) {
-                        console.log("Sesión eliminada. Cerrando sesión...");
-                        manejarSesionCerrada();
-                    }
-                });
-
-                // Iniciar o reiniciar el temporizador de inactividad
-                iniciarTemporizador(timerDisplay.id, () => desloguearUsuario());
-                // Agrega los listeners de actividad
-                document.addEventListener('mousemove', actualizarActividadUsuario);
-                document.addEventListener('keydown', actualizarActividadUsuario);
-
-
-            } catch (error) {
-                console.error('Error durante la inicialización de la sesión o la llamada a Cloud Function:', error);
-                await desloguearUsuario(); // Desloguear si hay un problema crítico
-                return;
-            }
-
             uidCreadorActual = user.uid;
             console.log('UID del usuario actual ():', uidCreadorActual);
 
-            cargarEstatusCatalogo().then(() => {
-                llenarFiltrosEstatus(); // Llenar los selects de estatus una vez cargados
-                cargarCatalogo(true); // Carga los  una vez que los estatus estén listos
-            });
+            // ✅ Se llama a registrarSesionActiva para iniciar el monitoreo.
+            sessionManager.registrarSesionActiva(user.uid);
 
+            try {
+                console.log("Invocando a sessionManager para registrar y monitorear la sesión.");
+
+                // Iniciar o reiniciar el temporizador de inactividad
+                sessionManager.iniciarTemporizador(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad'));
+
+                // Agrega los listeners de actividad
+                document.addEventListener('mousemove', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad')));
+                document.addEventListener('keydown', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad')));
+
+                // Carga de catálogos y datos iniciales
+                await cargarEstatusCatalogo();
+                llenarFiltrosEstatus();
+                cargarCatalogo(true);
+
+            } catch (error) {
+                console.error('Error durante la inicialización de la sesión o la llamada a Cloud Function:', error);
+                await sessionManager.desloguearUsuario(); // Desloguear si hay un problema crítico
+                return;
+            }
         } else {
             uidCreadorActual = null;
-            console.log('Usuario no autenticado ().');
+            console.log('Usuario no autenticado.');
+            sessionManager.manejarSesionCerrada();
          }
     });
 
     // Aplicar preferencias de interfaz al cargar el DOM
     aplicarPreferencias(obtenerPreferenciasActuales());
-    reiniciarPaginacionPorTipo('zonas_habitacionales', 0); // Inicializa con 0 elementos, se actualizará al cargar
 
     // Eventos del formulario y botones de acción
     btnAgregar.addEventListener('click', () => { mostrarFormulario(); });
@@ -952,4 +905,49 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+// ======================================================================
+// sZonasHabitacionales.js
+// FUNCIÓN ACTUALIZADA PARA ENVIAR EL TOKEN DE AUTENTICACIÓN
+// ======================================================================
 
+async function callCloudFunctionCRUD(operacion, nombreCatalogo, datosPayload = {}) {
+    const CLOUD_FUNCTION_URL = 'https://crudcatalogo-w3eizwvdda-uc.a.run.app'; 
+    const bodyPayload = {
+        operacion,
+        nombreCatalogo,
+        ...datosPayload
+    };
+
+    try {
+        // 🚨 1. OBTENER EL TOKEN ID DEL USUARIO AUTENTICADO USANDO 'auth'
+        const currentUser = auth.currentUser; // <-- Usa la instancia 'auth' importada
+        
+        if (!currentUser) {
+            throw new Error("UNAUTHENTICATED: El usuario no está logueado en Firebase.");
+        }
+        
+        const idToken = await currentUser.getIdToken(); // <-- Obtiene el token
+        
+        // 2. ENVIAR EL TOKEN
+        const response = await fetch(CLOUD_FUNCTION_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                // 🔑 CLAVE: Enviar el token en la cabecera Authorization
+                'Authorization': `Bearer ${idToken}` 
+            },
+            body: JSON.stringify(bodyPayload)
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.details || errorData.error || `Error HTTP: ${response.statusText}`);
+        }
+
+        return await response.json();
+
+    } catch (error) {
+        console.error(`Error al llamar a la CF (Operación: ${operacion}):`, error.message);
+        throw error;
+    }
+}

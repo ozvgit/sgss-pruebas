@@ -1,0 +1,73 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ],
+  "hosting": [
+    {
+      "target": "sgss-corporativo1616",
+      "public": "public",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    {
+      "target": "pruebas",
+      "public": "public-pruebas",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "/menu",
+          "destination": "/menu/menu.html"
+        },
+        {
+          "source": "/gestion-residentes",
+          "destination": "/Catalogos/Operativos/cResidentes.html"
+        },
+        {
+          "source": "/generar-qr",
+          "destination": "/Catalogos/Operativos/cQR.html"
+        },
+        {
+          "source": "/consultar-qr",
+          "destination": "/Catalogos/Operativos/cConsultaQR.html"
+        },
+        {
+          "source": "/reporte-visitas",
+          "destination": "/Catalogos/Operativos/cReporteVisitas.html"
+        },
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  }
+}

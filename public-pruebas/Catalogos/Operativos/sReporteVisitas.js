@@ -3,11 +3,11 @@
 // =======================================================
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInAnonymously } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
-import { getDatabase, ref, get } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
+import { getDatabase, ref, get, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
 import { firebaseConfig } from '../../scripts/sConfig.js'; 
 
 // Importaciones de módulos locales
-import { manejarSesionCerrada } from '../../scripts/sesionManager.js';
+import { sessionManager } from '../../scripts/sesionManager.js';
 import { mostrarAlerta } from '../../scripts/sUtils.js'; 
 import {
     avanzarPagina,
@@ -15,6 +15,7 @@ import {
     renderPagination,
     ELEMENTOS_POR_TIPO
 } from '../../scripts/Paginacion.js'; // Ruta de tu archivo paginacion.js
+import { interfaceImages } from '../../scripts/mainUI.js';
 
 // Inicialización de Firebase
 const app = initializeApp(firebaseConfig);
@@ -23,7 +24,7 @@ const database = getDatabase(app);
 
 const volverMenuCallback = () => {
     console.log('Volviendo al menú anterior...');
-    manejarSesionCerrada(); 
+    sessionManager.manejarSesionCerrada(); 
 };
 
 // ⭐️ URL DE TU CLOUD FUNCTION DE REPORTE ⭐️
@@ -34,6 +35,10 @@ const REPORT_CLOUD_FUNCTION_URL = "https://us-central1-sgss-corporativo1616.clou
 // =======================================================
 
 let currentUserId = null; 
+
+// --- DOM Preferencias y Sesión ---
+const tituloPrincipalElement = document.getElementById('tituloPrincipal');
+const timerDisplay = document.getElementById('timer-value');
 
 // --- DOM REPORTES ---
 let seccionCrud;
@@ -62,6 +67,59 @@ let totalCounts = {};
 
 let allResidentesData = {}; // ⭐️ MAPEO { Nombre de Display: ID de Firebase } ⭐️
 
+// =======================================================
+// 2.1. PREFERENCIAS DE INTERFAZ
+// =======================================================
+const defaultBackgroundUrl = interfaceImages.length > 0 ? interfaceImages[0].url : '';
+
+function obtenerPreferenciasActuales() {
+    try {
+        const preferenciasGuardadas = localStorage.getItem('interfazPreferencias');
+        if (preferenciasGuardadas) {
+            return { ...getDefaultPreferences(), ...JSON.parse(preferenciasGuardadas) };
+        }
+    } catch (error) {
+        console.error('Error al cargar preferencias de interfaz desde localStorage:', error);
+    }
+    return getDefaultPreferences();
+}
+
+function getDefaultPreferences() {
+    return {
+        temaOscuro: false,
+        tamanoFuente: 'medium',
+        mostrarNotificaciones: true,
+        fondoImagenUrl: defaultBackgroundUrl,
+        logoTitleContainerColor: 'transparent'
+    };
+}
+
+function aplicarPreferencias(preferencias) {
+    const body = document.body;
+
+    if (preferencias.temaOscuro) {
+        body.classList.add('tema-oscuro');
+    } else {
+        body.classList.remove('tema-oscuro');
+    }
+
+    body.classList.remove('fuente-small', 'fuente-medium', 'fuente-large');
+    body.classList.add(`fuente-${preferencias.tamanoFuente}`);
+
+    if (preferencias.fondoImagenUrl) {
+        body.style.backgroundImage = `url('${preferencias.fondoImagenUrl}')`;
+        body.style.backgroundSize = 'cover';
+        body.style.backgroundRepeat = 'no-repeat';
+        body.style.backgroundPosition = 'center center';
+        body.style.backgroundAttachment = 'fixed';
+    } else {
+        body.style.backgroundImage = 'none';
+    }
+
+    if (tituloPrincipalElement) {
+        tituloPrincipalElement.style.backgroundColor = preferencias.logoTitleContainerColor || 'transparent';
+    }
+}
 
 // =======================================================
 // 3. LÓGICA DE REPORTE
@@ -174,19 +232,18 @@ async function loadResidentes() {
     filtroResidenteInput.value = ''; // Limpiar input al cambiar fraccionamiento
 
     try {
-        // Asumiendo la ruta 'sgss/residentes'
-        const residentesRef = ref(database, 'sgss/residentes'); 
-        const snapshot = await get(residentesRef);
+        // ⭐️ OPTIMIZACIÓN: Usar Query para traer SOLO los residentes de este fraccionamiento ⭐️
+        const residentesRef = ref(database, 'sgss/residentes');
+        const q = query(residentesRef, orderByChild('zona_habitacional_id'), equalTo(fraccionamientoId));
+        const snapshot = await get(q);
         
         if (snapshot.exists()) {
-            const data = snapshot.val();
             let count = 0;
 
-            Object.keys(data).forEach(userId => {
-                const residente = data[userId];
-                
-                // ⭐️ FILTRO POR zona_habitacional_id ⭐️
-                if (residente.zona_habitacional_id === fraccionamientoId) {
+            snapshot.forEach(childSnapshot => {
+                    const residente = childSnapshot.val();
+                    const userId = childSnapshot.key;
+
                     const option = document.createElement('option');
                     
                     // Formato de visualización: Nombre (Residencia)
@@ -199,7 +256,6 @@ async function loadResidentes() {
                     allResidentesData[displayValue] = userId; 
                     
                     count++;
-                }
             });
 
             filtroResidenteInput.placeholder = `Se encontraron ${count} residentes. Comience a teclear...`;
@@ -294,52 +350,63 @@ async function fetchReporteData(filters, page) {
  * @param {Object} totals - Totales consolidados.
  */
 function renderReporteTable(data, totals) {
-    // 🛑 Columna de Residente (1) + Cuentas de QR (4) = 5 COLUMNAS 🛑
-    const COLUMNS_COUNT = 5; 
+    // 🛑 AJUSTADO: 6 COLUMNAS: Residente (1) + Cuentas (4) + Total Calculado (1) 🛑
+    const COLUMNS_COUNT = 6; 
     reporteBody.innerHTML = '';
     
-    if (data.length === 0 && (totals.qrsGenerados === undefined || totals.qrsGenerados === 0)) {
-        // Colspan ajustado a 5
+    // Usamos qrsUsados para checar si hay algún dato en la página
+    if (data.length === 0 && (totals.qrsUsados === undefined || totals.qrsUsados === 0)) {
+        // Colspan ajustado a 6
         reporteBody.innerHTML = `<tr><td colspan="${COLUMNS_COUNT}" style="text-align: center; color: #aaa;">No se encontraron visitas para los criterios seleccionados.</td></tr>`;
     } else {
         data.forEach(item => {
             const row = reporteBody.insertRow();
             
-            // 1. Residente (Nombre del residente/residencia)
+            // ⭐️ NUEVO: Evento para expandir/colapsar en vista móvil (Acordeón) ⭐️
+            row.onclick = function() {
+                this.classList.toggle('expanded');
+            };
+            
+            // 1. Residente 
             row.insertCell().textContent = item.residente || 'N/A'; // Columna 1
             
-            // 2. Cuentas de QR
+            // --- Obtención y Creación de Celdas (Columnas 2, 3, 4, 5) ---
+            
             // QR Usados
             let cellUsados = row.insertCell();
-            cellUsados.textContent = item.qrsUsados || 0;
+            const usados = item.qrsUsados || 0;
+            cellUsados.textContent = usados;
             cellUsados.style.textAlign = 'center'; 
 
             // QR Sin Uso
             let cellNoUsados = row.insertCell();
-            cellNoUsados.textContent = item.qrsNoUsados || 0;
+            const noUsados = item.qrsNoUsados || 0;
+            cellNoUsados.textContent = noUsados;
             cellNoUsados.style.textAlign = 'center';
 
             // QR en Proceso
             let cellEnProceso = row.insertCell();
-            cellEnProceso.textContent = item.qrsEnProceso || 0;
+            const enProceso = item.qrsEnProceso || 0;
+            cellEnProceso.textContent = enProceso;
             cellEnProceso.style.textAlign = 'center';
-
-            // Total Generados
-            let cellGenerados = row.insertCell();
-            cellGenerados.textContent = item.qrsGenerados || 0;
-            cellGenerados.style.textAlign = 'center';
             
-            // 🛑 NOTA: No se insertan celdas para Fraccionamiento ni Periodo de Visita 🛑
+            // ⭐️ QR Programados Futuros (Coincide con <th> QR Programados </th>) ⭐️
+            let cellFuturos = row.insertCell();
+            const futuros = item.qrsProgramadosFuturos || 0;
+            cellFuturos.textContent = futuros; 
+            cellFuturos.style.textAlign = 'center';
+
+            // ⭐️ COLUMNA 6: TOTAL CALCULADO ⭐️
+            let cellTotal = row.insertCell();
+            // Suma las 4 métricas que se muestran: Usados + Sin Uso + En Proceso + Programados Futuros
+            const totalCalculado = usados + noUsados + enProceso + futuros; 
+            cellTotal.textContent = totalCalculado;
+            cellTotal.style.textAlign = 'center';
+            cellTotal.style.fontWeight = 'bold';
         });
     }
 
-    // --- Actualización de Totales y Título (Lógica correcta para el título) ---
-    //document.getElementById('totalUsados').textContent = totals.qrsUsados || 0;
-    //document.getElementById('totalNoUsados').textContent = totals.qrsNoUsados || 0;
-    //document.getElementById('totalEnProceso').textContent = totals.qrsEnProceso || 0;
-    //document.getElementById('totalGenerados').textContent = totals.qrsGenerados || 0;
-
-    // Lógica para actualizar el título del reporte
+    // --- Lógica de Títulos (sin cambios) ---
     const fraccSelect = document.getElementById('filtroFraccionamiento');
     const fraccName = fraccSelect.options[fraccSelect.selectedIndex].text;
     const isFilteredByFracc = !!currentReporteFilters.fraccionamiento;
@@ -444,7 +511,7 @@ function exportTableToExcel() {
         if (result.isConfirmed) {
             await downloadFullReportBackground(currentReporteFilters);
         } else if (result.dismiss === Swal.DismissReason.cancel) {
-            exportDataToCsv(currentReporteData, "Reporte_Pagina_Actual");
+            exportDataToExcel(currentReporteData, "Reporte_Pagina_Actual");
         }
     });
 }
@@ -466,6 +533,7 @@ async function downloadFullReportBackground(filters) {
     try {
         const payload = {
             ...filters,
+            userId: currentUserId,
             exportFull: true 
         };
 
@@ -510,11 +578,11 @@ async function downloadFullReportBackground(filters) {
 function exportDataToCsv(data, filename) {
     if (data.length === 0) return;
 
-    // 🛑 Modificación de Encabezados (5 columnas: Residente y Cuentas) 🛑
-    const headers = ["Residente", "QR Usados", "QR Sin Uso", "QR En Proceso", "QR Generados"];
+    // 🛑 Modificación de Encabezados (5 columnas: Residente y 4 Cuentas) 🛑
+    const headers = ["Residente", "QR Usados", "QR Sin Uso", "QR En Proceso", "QR Programados Futuros"];
     
-    // 🛑 Modificación de Claves (5 columnas: Residente y Cuentas) 🛑
-    const keys = ["residente", "qrsUsados", "qrsNoUsados", "qrsEnProceso", "qrsGenerados"];
+    // 🛑 Modificación de Claves (5 columnas: Residente y 4 Cuentas) 🛑
+    const keys = ["residente", "qrsUsados", "qrsNoUsados", "qrsEnProceso", "qrsProgramadosFuturos"];
     
     let csv = headers.join(',') + '\n';
     
@@ -540,7 +608,65 @@ function exportDataToCsv(data, filename) {
     document.body.removeChild(link);
 }
 
+/**
+ * Exporta los datos a un archivo compatible con Excel (.xls) incluyendo el TOTAL.
+ */
+function exportDataToExcel(data, filename) {
+    if (data.length === 0) return;
 
+    // 1. Encabezados con la nueva columna "Total"
+    const headers = ["Residente", "QR Usados", "QR Sin Uso", "QR En Proceso", "QR Programados Futuros", "Total General"];
+    
+    // 2. Construir el contenido en formato HTML Table (el truco más confiable para .xls sin librerías)
+    // Esto asegura que Excel respete las celdas y los acentos perfectamente.
+    let html = `
+        <meta charset="utf-8">
+        <table border="1">
+            <thead>
+                <tr style="background-color: #f2f2f2;">
+                    ${headers.map(h => `<th>${h}</th>`).join('')}
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+    data.forEach(row => {
+        const usados = row.qrsUsados || 0;
+        const noUsados = row.qrsNoUsados || 0;
+        const enProceso = row.qrsEnProceso || 0;
+        const futuros = row.qrsProgramadosFuturos || 0;
+        const total = usados + noUsados + enProceso + futuros;
+
+        html += `
+            <tr>
+                <td>${row.residente || 'N/A'}</td>
+                <td style="text-align: center;">${usados}</td>
+                <td style="text-align: center;">${noUsados}</td>
+                <td style="text-align: center;">${enProceso}</td>
+                <td style="text-align: center;">${futuros}</td>
+                <td style="text-align: center; font-weight: bold;">${total}</td>
+            </tr>
+        `;
+    });
+
+    html += `</tbody></table>`;
+
+    // 3. Crear el Blob con tipo Excel
+    const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+    const url = URL.createObjectURL(blob);
+    
+    // 4. Configurar la descarga con extensión .xls
+    const link = document.createElement("a");
+    const fecha = new Date().toISOString().slice(0, 10);
+    
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${filename}_${fecha}.xls`); // <--- Extensión Excel
+    link.style.visibility = 'hidden';
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
 // =======================================================
 // 4. INICIALIZACIÓN Y ASIGNACIÓN DE EVENTOS (ACTUALIZADO)
 // =======================================================
@@ -599,6 +725,9 @@ function setupEventListeners() {
 function initializeReportApp() { 
     initializeDomElements();
     setupEventListeners();
+
+    // Aplicar preferencias de interfaz
+    aplicarPreferencias(obtenerPreferenciasActuales());
     
     if (seccionCrud) seccionCrud.style.display = 'none';
     if (seccionReporte) seccionReporte.style.display = 'block';
@@ -608,6 +737,16 @@ function initializeReportApp() {
     onAuthStateChanged(auth, async (user) => {
         if (user) {
             currentUserId = user.uid;
+            
+            // Gestión de Sesión Activa
+            sessionManager.registrarSesionActiva(user.uid);
+
+            if (timerDisplay) {
+                sessionManager.iniciarTemporizador(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad'));
+                document.addEventListener('mousemove', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad')));
+                document.addEventListener('keydown', () => sessionManager.actualizarActividadUsuario(timerDisplay.id, () => sessionManager.desloguearUsuario('cierre_por_inactividad')));
+            }
+
         } else {
             try {
                 const cred = await signInAnonymously(auth);

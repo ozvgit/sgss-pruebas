@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGSS - Control de Acceso (Guardia)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <link rel="stylesheet" href="../../estilos/eEstilos.css"> 
+</head>
+<body class="py-10">
+
+<header class="w-full text-center mb-8 relative">
+    <div class="contenedor">
+        <h1 id="tituloPrincipal">Control de Acceso (Guardia)</h1>
+        <p>Sesión restante: <span id="timer-value">0:00</span></p>
+    </div>
+
+    <div class="absolute top-0 right-6 flex flex-col items-end space-y-2"> 
+        <button id="btnFlotanteVolver" 
+                onclick="void(0)"
+                class="group flex items-center justify-center p-2 rounded-full shadow-lg bg-gray-500 text-white hover:bg-gray-600 transition-all duration-300 w-10 hover:w-28 focus:outline-none overflow-hidden">
+            <i class="fas fa-times h-5 w-5 min-w-[1.25rem]"></i>
+            <span class="max-w-0 overflow-hidden opacity-0 group-hover:max-w-xs group-hover:ml-2 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap text-sm">Cerrar</span>
+        </button>
+
+        <button id="siguienteQRBtn" 
+                onclick="void(0)"
+                class="group flex items-center justify-center p-2 rounded-full shadow-lg bg-cyan-600 text-white hover:bg-cyan-700 transition-all duration-300 w-10 hover:w-36 focus:outline-none overflow-hidden">
+            <i class="fas fa-qrcode h-5 w-5 min-w-[1.25rem]"></i>
+            <span class="max-w-0 overflow-hidden opacity-0 group-hover:max-w-xs group-hover:ml-2 group-hover:opacity-100 transition-all duration-300 whitespace-nowrap text-sm">Siguiente QR</span>
+        </button>
+    </div>
+</header>
+
+    <div class="main-container w-full px-4">
+        
+        <div id="searchCard" class="card p-6 mb-8">
+            <h2 class="text-xl font-semibold mb-4 border-b border-gray-600 pb-2">Escanear o Ingresar QR</h2>
+            
+            <div id="reader" style="width: 100%;"></div>
+            <input type="text" id="residenteNombreInput" placeholder="Nombre del Residente (NECESARIO)"
+                   class="input-text w-full">
+
+            <div class="space-y-4 mt-6">
+                <input type="text" id="qrInput" placeholder="ID del QR (ej: -M_aBc123...)"
+                    class="input-text w-full">
+                
+                <button id="consultarBtn" class="w-full btn-primary py-2 rounded font-semibold">
+                    <i class="fas fa-search"></i> Consultar Manualmente
+                </button>
+            </div>
+            <p class="text-sm text-gray-500 mt-3 italic text-center">El escáner llenará el campo automáticamente.</p>
+        </div>
+
+        <div id="detailsCard" class="card p-6 hidden">
+            <h2 class="text-2xl font-bold mb-4 border-b border-gray-600 pb-2">Detalles de la Visita</h2>
+            
+            <div id="visitaData" class="space-y-3 mb-6">
+                </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <button id="entradaBtn" class="btn-success py-3 rounded font-bold disabled:opacity-50" disabled>
+                    <i class="fas fa-sign-in-alt"></i> Registrar Entrada
+                </button>
+                <button id="salidaBtn" class="btn-primary py-3 rounded font-bold disabled:opacity-50" disabled>
+                    <i class="fas fa-sign-out-alt"></i> Registrar Salida
+                </button>
+            </div>
+        </div>
+
+        <div id="statusMessage" class="mt-6 p-4 text-center rounded hidden" role="alert"></div>
+
+    </div>
+
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    
+    <script type="module" src="/js/sConsultaQR"></script>
+</body>
+</html>

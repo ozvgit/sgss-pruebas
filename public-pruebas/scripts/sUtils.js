@@ -195,3 +195,33 @@ export function mostrarAlerta(options = {}) {
 export function cerrarAlerta() {
     Swal.close();
 }
+
+/**
+ * Muestra una alerta de confirmación (pregunta) usando SweetAlert2
+ * y devuelve una Promesa con el resultado de la interacción del usuario.
+ *
+ * @param {string} title - El título de la confirmación.
+ * @param {string} text - El texto de la pregunta.
+ * @param {'success'|'error'|'warning'|'info'|'question'} [icon='question'] - El icono de la alerta.
+ * @param {string} [confirmButtonText='Sí'] - Texto del botón de confirmar.
+ * @returns {Promise<SweetAlertResult>} Una promesa que se resuelve con el resultado de la interacción.
+ */
+export async function mostrarConfirmacion(title, text, icon = 'question', confirmButtonText = 'Sí') {
+    // Usamos mostrarAlerta, pero sobrescribiendo las opciones necesarias para la confirmación.
+    // **NOTA**: Ya que mostrarAlerta usa Swal.fire y devuelve su Promise, esto funcionará.
+    return mostrarAlerta({
+        title: title,
+        text: text,
+        icon: icon,
+        showConfirmButton: true,
+        confirmButtonText: confirmButtonText,
+        showCancelButton: true, // CLAVE: Activa el botón de cancelar
+        cancelButtonText: 'Cancelar',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        timer: null, // Deshabilita el temporizador
+        // Sobreescribir colores si el icono es 'warning' para que coincidan con la lógica que ya tienes
+        confirmButtonColor: (icon === 'warning') ? '#e74c3c' : '#4CAF50', 
+        cancelButtonColor: '#3085d6',
+    });
+}
